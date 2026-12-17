@@ -1,0 +1,285 @@
+[
+ {
+  "inputs": [
+   {
+    "internalType": "uint64",
+    "name": "nisab_",
+    "type": "uint64"
+   }
+  ],
+  "stateMutability": "nonpayable",
+  "type": "constructor"
+ },
+ {
+  "inputs": [],
+  "name": "EmptyPeriod",
+  "type": "error"
+ },
+ {
+  "inputs": [],
+  "name": "NotReceiptOwner",
+  "type": "error"
+ },
+ {
+  "inputs": [],
+  "name": "ReceiptNotFound",
+  "type": "error"
+ },
+ {
+  "inputs": [
+   {
+    "internalType": "bytes32",
+    "name": "handle",
+    "type": "bytes32"
+   },
+   {
+    "internalType": "address",
+    "name": "sender",
+    "type": "address"
+   }
+  ],
+  "name": "SenderNotAllowedToUseHandle",
+  "type": "error"
+ },
+ {
+  "inputs": [],
+  "name": "ZamaProtocolUnsupported",
+  "type": "error"
+ },
+ {
+  "anonymous": false,
+  "inputs": [
+   {
+    "indexed": true,
+    "internalType": "uint256",
+    "name": "receiptId",
+    "type": "uint256"
+   },
+   {
+    "indexed": true,
+    "internalType": "address",
+    "name": "owner",
+    "type": "address"
+   },
+   {
+    "indexed": false,
+    "internalType": "enum SealedGiving.Mode",
+    "name": "mode",
+    "type": "uint8"
+   },
+   {
+    "indexed": false,
+    "internalType": "string",
+    "name": "period",
+    "type": "string"
+   },
+   {
+    "indexed": false,
+    "internalType": "uint64",
+    "name": "declaredAt",
+    "type": "uint64"
+   }
+  ],
+  "name": "Declared",
+  "type": "event"
+ },
+ {
+  "anonymous": false,
+  "inputs": [
+   {
+    "indexed": true,
+    "internalType": "uint256",
+    "name": "receiptId",
+    "type": "uint256"
+   },
+   {
+    "indexed": true,
+    "internalType": "address",
+    "name": "owner",
+    "type": "address"
+   },
+   {
+    "indexed": false,
+    "internalType": "bytes32",
+    "name": "fulfilledHandle",
+    "type": "bytes32"
+   },
+   {
+    "indexed": false,
+    "internalType": "uint64",
+    "name": "paidAt",
+    "type": "uint64"
+   }
+  ],
+  "name": "Paid",
+  "type": "event"
+ },
+ {
+  "inputs": [],
+  "name": "confidentialProtocolId",
+  "outputs": [
+   {
+    "internalType": "uint256",
+    "name": "",
+    "type": "uint256"
+   }
+  ],
+  "stateMutability": "view",
+  "type": "function"
+ },
+ {
+  "inputs": [
+   {
+    "internalType": "enum SealedGiving.Mode",
+    "name": "mode",
+    "type": "uint8"
+   },
+   {
+    "internalType": "string",
+    "name": "period",
+    "type": "string"
+   },
+   {
+    "internalType": "externalEuint64",
+    "name": "encryptedBase",
+    "type": "bytes32"
+   },
+   {
+    "internalType": "bytes",
+    "name": "inputProof",
+    "type": "bytes"
+   }
+  ],
+  "name": "declare",
+  "outputs": [
+   {
+    "internalType": "uint256",
+    "name": "receiptId",
+    "type": "uint256"
+   }
+  ],
+  "stateMutability": "nonpayable",
+  "type": "function"
+ },
+ {
+  "inputs": [
+   {
+    "internalType": "uint256",
+    "name": "receiptId",
+    "type": "uint256"
+   }
+  ],
+  "name": "getReceipt",
+  "outputs": [
+   {
+    "internalType": "address",
+    "name": "owner",
+    "type": "address"
+   },
+   {
+    "internalType": "enum SealedGiving.Mode",
+    "name": "mode",
+    "type": "uint8"
+   },
+   {
+    "internalType": "string",
+    "name": "period",
+    "type": "string"
+   },
+   {
+    "internalType": "uint64",
+    "name": "declaredAt",
+    "type": "uint64"
+   },
+   {
+    "internalType": "uint64",
+    "name": "lastPaidAt",
+    "type": "uint64"
+   },
+   {
+    "internalType": "euint64",
+    "name": "encryptedBase",
+    "type": "bytes32"
+   },
+   {
+    "internalType": "euint64",
+    "name": "encryptedDue",
+    "type": "bytes32"
+   },
+   {
+    "internalType": "euint64",
+    "name": "encryptedPaid",
+    "type": "bytes32"
+   },
+   {
+    "internalType": "ebool",
+    "name": "fulfilled",
+    "type": "bytes32"
+   }
+  ],
+  "stateMutability": "view",
+  "type": "function"
+ },
+ {
+  "inputs": [],
+  "name": "nextReceiptId",
+  "outputs": [
+   {
+    "internalType": "uint256",
+    "name": "",
+    "type": "uint256"
+   }
+  ],
+  "stateMutability": "view",
+  "type": "function"
+ },
+ {
+  "inputs": [],
+  "name": "nisab",
+  "outputs": [
+   {
+    "internalType": "uint64",
+    "name": "",
+    "type": "uint64"
+   }
+  ],
+  "stateMutability": "view",
+  "type": "function"
+ },
+ {
+  "inputs": [
+   {
+    "internalType": "uint256",
+    "name": "receiptId",
+    "type": "uint256"
+   },
+   {
+    "internalType": "externalEuint64",
+    "name": "encryptedAmount",
+    "type": "bytes32"
+   },
+   {
+    "internalType": "bytes",
+    "name": "inputProof",
+    "type": "bytes"
+   }
+  ],
+  "name": "pay",
+  "outputs": [],
+  "stateMutability": "nonpayable",
+  "type": "function"
+ },
+ {
+  "inputs": [],
+  "name": "totalReceipts",
+  "outputs": [
+   {
+    "internalType": "uint256",
+    "name": "",
+    "type": "uint256"
+   }
+  ],
+  "stateMutability": "view",
+  "type": "function"
+ }
+]

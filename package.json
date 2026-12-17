@@ -1,0 +1,27 @@
+{
+  "name": "sealed-giving-zama-season6",
+  "version": "1.0.0",
+  "description": "Confidential zakat/tithe proof on Zama Protocol (BSC testnet)",
+  "main": "index.js",
+  "scripts": {
+    "test": "hardhat test",
+    "build": "hardhat build"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "devDependencies": {
+    "@fhevm/hardhat-plugin-v3": "0.14.1",
+    "@fhevm/sdk": "0.14.9",
+    "@nomicfoundation/hardhat-ignition": "3.1.11",
+    "@nomicfoundation/hardhat-toolbox-viem": "5.0.7",
+    "@types/node": "22.20.8",
+    "hardhat": "3.25.0",
+    "typescript": "7.0.2",
+    "viem": "2.58.14"
+  },
+  "dependencies": {
+    "@fhevm/solidity": "0.14.9"
+  }
+}

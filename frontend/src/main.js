@@ -1,0 +1,208 @@
+// Sealed Giving — live BSC testnet frontend (chainId 97).
+// Encrypts inputs client-side with @fhevm/sdk 0.14.9, calls the deployed
+// SealedGiving contract, publicly decrypts only the `fulfilled` boolean,
+// and user-decrypts the owner's own due/paid with an EIP-712 permit.
+// Payment model (honest): `pay` records an encrypted amount on-chain; it
+// does not move a token. See README honesty boundary.
+import { createPublicClient, createWalletClient, custom, http, parseEventLogs } from "viem";
+
+const cfg = window.SEALED_GIVING_CONFIG;
+const CONTRACT = cfg.contractAddress;
+const $ = (id) => document.getElementById(id);
+
+const bscChain = {
+  id: 97, name: cfg.chainName,
+  nativeCurrency: { name: "tBNB", symbol: "tBNB", decimals: 18 },
+  rpcUrls: { default: { http: [cfg.rpcUrl] } },
+  blockExplorers: { default: { name: "BscScan", url: cfg.explorer } },
+};
+const pub = createPublicClient({ chain: bscChain, transport: http(cfg.rpcUrl) });
+
+let abi = null;
+let fhe = null;
+let wallet = null;
+let account = null;
+let mode = "zakat";
+let receiptId = null;
+let permit = null; // { transportKeyPair, signedPermit }
+
+function status(html) { $("status").innerHTML = html; }
+function txLink(hash) { return `<a href="${cfg.explorer}/tx/${hash}" target="_blank" rel="noopener">tx ${hash.slice(0, 10)}…</a>`; }
+function busy(id, on, label) { const b = $(id); b.disabled = on; if (label) b.textContent = label; }
+
+async function initFhe() {
+  if (fhe) return fhe;
+  status("Loading Zama FHE runtime (one-time, a few MB)…");
+  const { createFhe } = await import("./fhe.js");
+  fhe = await createFhe(cfg, pub);
+  return fhe;
+}
+
+async function loadAbi() {
+  if (!abi) abi = await (await fetch("abi.json")).json();
+  return abi;
+}
+
+async function connect() {
+  if (!window.ethereum) {
+    status("No wallet in this browser. Open this page inside MetaMask / Trust / Binance Web3 wallet browser to declare & pay. Receipt lookup below works without a wallet.");
+    return;
+  }
+  const accounts = await window.ethereum.request({ method: "eth_requestAccounts" });
+  try {
+    await window.ethereum.request({ method: "wallet_switchEthereumChain", params: [{ chainId: cfg.chainIdHex }] });
+  } catch (e) {
+    if (e && e.code === 4902) {
+      await window.ethereum.request({
+        method: "wallet_addEthereumChain",
+        params: [{ chainId: cfg.chainIdHex, chainName: cfg.chainName, rpcUrls: [cfg.rpcUrl], nativeCurrency: { name: "tBNB", symbol: "tBNB", decimals: 18 }, blockExplorerUrls: [cfg.explorer] }],
+      });
+    } else throw e;
+  }
+  account = accounts[0];
+  wallet = createWalletClient({ account, chain: bscChain, transport: custom(window.ethereum) });
+  permit = null;
+  $("connect").textContent = `Connected ${account.slice(0, 6)}…${account.slice(-4)} · BSC testnet`;
+  status(`Live contract <a href="${cfg.explorer}/address/${CONTRACT}" target="_blank" rel="noopener">${CONTRACT.slice(0, 10)}…</a> · nisab ${cfg.nisab.toLocaleString()} units. Testnet only — gas is free tBNB.`);
+}
+
+async function encrypt64(value) {
+  const f = await initFhe();
+  const { encryptedValue, inputProof } = await f.encryptValue({
+    value: { type: "uint64", value },
+    contractAddress: CONTRACT, userAddress: account,
+  });
+  return { handle: encryptedValue, inputProof };
+}
+
+async function getReceipt(id) {
+  const r = await pub.readContract({ address: CONTRACT, abi: await loadAbi(), functionName: "getReceipt", args: [id] });
+  return { owner: r[0], mode: Number(r[1]), period: r[2], declaredAt: r[3], lastPaidAt: r[4], base: r[5], due: r[6], paid: r[7], fulfilled: r[8] };
+}
+
+async function renderReceipt(id) {
+  const f = await initFhe();
+  const r = await getReceipt(id);
+  const pubRes = await f.decryptPublicValue({ encryptedValue: r.fulfilled });
+  $("receiptCard").hidden = false;
+  $("rId").textContent = "#" + id.toString();
+  $("rOwner").textContent = r.owner.slice(0, 6) + "…" + r.owner.slice(-4);
+  $("rMode").textContent = r.mode === 0 ? "Zakat" : "Tithe";
+  $("rPeriod").textContent = r.period;
+  $("rFulfilled").innerHTML = pubRes.value ? '<span class="ok">YES ✓</span>' : '<span class="bad">NO ✗</span>';
+  return { r, fulfilled: pubRes.value };
+}
+
+async function ownerDecrypt(handle) {
+  const f = await initFhe();
+  if (!permit) {
+    status("Sign the decryption permit in your wallet (EIP-712, no gas, no transfer)…");
+    const transportKeyPair = await f.generateTransportKeyPair();
+    const signedPermit = await f.signLegacyDecryptionPermit({
+      contractAddresses: [CONTRACT],
+      startTimestamp: Math.floor(Date.now() / 1000),
+      durationSeconds: 7 * 24 * 3600,
+      signerAddress: account, signer: wallet, transportKeyPair,
+    });
+    permit = { transportKeyPair, signedPermit };
+  }
+  const res = await f.decryptValue({ encryptedValue: handle, contractAddress: CONTRACT, ...permit });
+  return res.value;
+}
+
+async function refreshOwnerAmounts() {
+  if (receiptId === null || !account) return;
+  const r = await getReceipt(receiptId);
+  if (r.owner.toLowerCase() !== account.toLowerCase()) return;
+  const due = await ownerDecrypt(r.due);
+  const paid = await ownerDecrypt(r.paid);
+  $("dueOut").textContent = due.toLocaleString() + " units";
+  $("paidOut").textContent = paid.toLocaleString() + " units";
+  if (!$("payAmt").value) $("payAmt").value = due > paid ? (due - paid).toString() : "0";
+}
+
+function setMode(m) {
+  mode = m;
+  $("tabZakat").classList.toggle("active", m === "zakat");
+  $("tabTithe").classList.toggle("active", m === "tithe");
+  $("baseLabel").textContent = m === "zakat"
+    ? "Zakatable wealth (whole units, encrypted before sending)"
+    : "Income for the period (whole units, encrypted before sending)";
+  $("period").value = m === "zakat" ? "1447H" : "2026-12";
+  $("nisabNote").textContent = m === "zakat"
+    ? `Nisab threshold (public, set at deploy): ${cfg.nisab.toLocaleString()} units. Below it, due is 0.`
+    : "Tithe due is 10% of declared income. No threshold.";
+}
+
+$("tabZakat").onclick = () => setMode("zakat");
+$("tabTithe").onclick = () => setMode("tithe");
+$("connect").onclick = () => connect().catch((e) => status("Wallet connection failed: " + (e.shortMessage || e.message || e)));
+
+$("declare").onclick = async () => {
+  try {
+    if (!account) await connect();
+    if (!account) return;
+    const base = BigInt($("base").value || "0");
+    if (base < 0n || base > 1000000000000n) return alert("Enter an amount between 0 and 1,000,000,000,000.");
+    busy("declare", true, "Encrypting…");
+    const enc = await encrypt64(base);
+    busy("declare", true, "Confirm in wallet…");
+    const hash = await wallet.writeContract({
+      address: CONTRACT, abi: await loadAbi(), functionName: "declare",
+      args: [mode === "zakat" ? 0 : 1, $("period").value || "—", enc.handle, enc.inputProof],
+    });
+    status("Declare sent: " + txLink(hash) + " — waiting for confirmation…");
+    const receipt = await pub.waitForTransactionReceipt({ hash });
+    if (receipt.status !== "success") throw new Error("declare tx reverted");
+    const logs = parseEventLogs({ abi: await loadAbi(), logs: receipt.logs, eventName: "Declared" });
+    receiptId = logs[0].args.receiptId;
+    $("lookupId").value = receiptId.toString();
+    $("dueBox").hidden = false;
+    const { fulfilled } = await renderReceipt(receiptId);
+    status(`Receipt #${receiptId} declared on BSC testnet (${txLink(hash)}). Public fulfilled: <b>${fulfilled ? "YES" : "NO"}</b>. Now decrypt your due (only you can) and pay.`);
+    await refreshOwnerAmounts();
+  } catch (e) {
+    status("Declare failed: " + (e.shortMessage || e.message || e));
+  } finally { busy("declare", false, "1 · Declare (encrypted)"); }
+};
+
+$("pay").onclick = async () => {
+  try {
+    if (receiptId === null) return alert("Declare first.");
+    if (!account) await connect();
+    const amt = BigInt($("payAmt").value || "0");
+    if (amt < 0n) return alert("Enter a valid amount.");
+    busy("pay", true, "Encrypting…");
+    const enc = await encrypt64(amt);
+    busy("pay", true, "Confirm in wallet…");
+    const hash = await wallet.writeContract({
+      address: CONTRACT, abi: await loadAbi(), functionName: "pay",
+      args: [receiptId, enc.handle, enc.inputProof],
+    });
+    status("Payment sent: " + txLink(hash) + " — waiting…");
+    const receipt = await pub.waitForTransactionReceipt({ hash });
+    if (receipt.status !== "success") throw new Error("pay tx reverted");
+    const { fulfilled } = await renderReceipt(receiptId);
+    status(fulfilled
+      ? `Receipt #${receiptId} <b>fulfilled ✓</b> — anyone can verify this boolean; amounts stay encrypted. (${txLink(hash)})`
+      : `Receipt #${receiptId} <b>not fulfilled</b> — paid is still below due on ciphertext. Top up. (${txLink(hash)})`);
+    await refreshOwnerAmounts();
+  } catch (e) {
+    status("Pay failed: " + (e.shortMessage || e.message || e));
+  } finally { busy("pay", false, "2 · Pay (encrypted amount)"); }
+};
+
+$("lookup").onclick = async () => {
+  try {
+    const id = BigInt($("lookupId").value || "0");
+    if (id <= 0n) return alert("Enter a receipt ID.");
+    busy("lookup", true, "Decrypting public boolean…");
+    const { fulfilled } = await renderReceipt(id);
+    status(`Public receipt #${id}: fulfilled = <b>${fulfilled ? "YES ✓" : "NO ✗"}</b>. Wealth, due and paid stay encrypted — only the owner can decrypt them.`);
+  } catch (e) {
+    status("Lookup failed: " + (e.shortMessage || e.message || e));
+  } finally { busy("lookup", false, "Look up public receipt"); }
+};
+
+setMode("zakat");
+status(`Live on BSC testnet · contract <a href="${cfg.explorer}/address/${CONTRACT}" target="_blank" rel="noopener">${CONTRACT.slice(0, 10)}…${CONTRACT.slice(-4)}</a>. Connect a wallet to declare & pay, or look up a public receipt below.`);

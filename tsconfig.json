@@ -1,0 +1,1 @@
+{"compilerOptions":{"lib":["es2023"],"module":"node20","skipLibCheck":true,"target":"es2023","types":["node"],"verbatimModuleSyntax":true}}

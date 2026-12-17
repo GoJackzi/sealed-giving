@@ -1,0 +1,16 @@
+node_modules
+artifacts
+cache
+coverage
+types
+ignition/deployments
+*.env
+.env
+fhevmTemp
+.env.testnet
+video/.venv/
+video/segments/
+video/*.onnx
+video/*.onnx.json
+video/*.mp4
+sealed-giving-frontend.zip
