@@ -43,24 +43,44 @@ async function loadAbi() {
   return abi;
 }
 
+// EIP-6963 wallet discovery, window.ethereum fallback.
+const discovered = [];
+window.addEventListener("eip6963:announceProvider", (e) => {
+  if (e.detail && e.detail.provider && !discovered.includes(e.detail.provider)) discovered.push(e.detail.provider);
+});
+window.dispatchEvent(new Event("eip6963:requestProvider"));
+
+function getProvider() {
+  return discovered[0] || window.ethereum || null;
+}
+
+function showWalletOptions() {
+  $("walletOpts").hidden = false;
+  status("No wallet in this browser — open this page inside your wallet app using a button above. Receipt lookup below works without a wallet.");
+}
+
 async function connect() {
-  if (!window.ethereum) {
-    status("No wallet in this browser. Open this page inside MetaMask / Trust / Binance Web3 wallet browser to declare & pay. Receipt lookup below works without a wallet.");
-    return;
+  // Give EIP-6963 wallets a moment to announce on first tap.
+  if (!getProvider()) {
+    window.dispatchEvent(new Event("eip6963:requestProvider"));
+    await new Promise((r) => setTimeout(r, 300));
   }
-  const accounts = await window.ethereum.request({ method: "eth_requestAccounts" });
+  const provider = getProvider();
+  if (!provider) { showWalletOptions(); return; }
+  $("walletOpts").hidden = true;
+  const accounts = await provider.request({ method: "eth_requestAccounts" });
   try {
-    await window.ethereum.request({ method: "wallet_switchEthereumChain", params: [{ chainId: cfg.chainIdHex }] });
+    await provider.request({ method: "wallet_switchEthereumChain", params: [{ chainId: cfg.chainIdHex }] });
   } catch (e) {
     if (e && e.code === 4902) {
-      await window.ethereum.request({
+      await provider.request({
         method: "wallet_addEthereumChain",
         params: [{ chainId: cfg.chainIdHex, chainName: cfg.chainName, rpcUrls: [cfg.rpcUrl], nativeCurrency: { name: "tBNB", symbol: "tBNB", decimals: 18 }, blockExplorerUrls: [cfg.explorer] }],
       });
     } else throw e;
   }
   account = accounts[0];
-  wallet = createWalletClient({ account, chain: bscChain, transport: custom(window.ethereum) });
+  wallet = createWalletClient({ account, chain: bscChain, transport: custom(provider) });
   permit = null;
   $("connect").textContent = `Connected ${account.slice(0, 6)}…${account.slice(-4)} · BSC testnet`;
   status(`Live contract <a href="${cfg.explorer}/address/${CONTRACT}" target="_blank" rel="noopener">${CONTRACT.slice(0, 10)}…</a> · nisab ${cfg.nisab.toLocaleString()} units. Testnet only — gas is free tBNB.`);
@@ -135,8 +155,13 @@ function setMode(m) {
 }
 
 $("tabZakat").onclick = () => setMode("zakat");
+setTimeout(() => { if (!getProvider() && !account) $("walletOpts").hidden = false; }, 600);
 $("tabTithe").onclick = () => setMode("tithe");
 $("connect").onclick = () => connect().catch((e) => status("Wallet connection failed: " + (e.shortMessage || e.message || e)));
+$("copyLink").onclick = async () => {
+  try { await navigator.clipboard.writeText(location.href); $("copyLink").textContent = "Copied ✓ — paste it in your wallet app browser"; }
+  catch { $("copyLink").textContent = location.href; }
+};
 
 $("declare").onclick = async () => {
   try {

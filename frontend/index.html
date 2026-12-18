@@ -25,6 +25,9 @@
   .sealed { color:var(--muted); font-family:ui-monospace,monospace; font-size:13px; }
   .ok { color:var(--ok); font-weight:700; } .bad { color:var(--bad); font-weight:700; }
   .note { color:var(--muted); font-size:13px; line-height:1.5; }
+  .walletOpts { display:grid; gap:8px; margin-top:12px; }
+  .walletOpts a, .walletOpts button { display:block; text-align:center; text-decoration:none; background:#21262d; color:var(--text); border:1px solid var(--line); border-radius:10px; padding:12px; font-size:16px; cursor:pointer; }
+  .walletOpts a.primary { background:var(--accent); color:#111; border-color:var(--accent); font-weight:700; }
   #status { min-height:20px; color:var(--muted); font-size:14px; margin-top:10px; }
 </style>
 </head>
@@ -37,6 +40,13 @@
 
   <div class="card">
     <button id="connect" class="primary">Connect wallet (BSC testnet)</button>
+    <div id="walletOpts" class="walletOpts" hidden>
+      <p class="note" style="margin:0">Safari / Chrome on your phone can't connect a wallet directly — this page must open <b>inside your wallet app</b>. Tap one:</p>
+      <a class="primary" href="https://link.metamask.io/dapp/classy-shortbread-04738f.netlify.app">Open in MetaMask</a>
+      <a href="https://link.trustwallet.com/open_url?coin_id=60&amp;url=https%3A%2F%2Fclassy-shortbread-04738f.netlify.app">Open in Trust Wallet</a>
+      <button id="copyLink" type="button">Copy page link (paste in any wallet browser)</button>
+      <p class="note" style="margin:0">Receipt lookup below works right here, no wallet needed.</p>
+    </div>
     <div id="status">Loading…</div>
   </div>
 
