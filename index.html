@@ -3,42 +3,138 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Sealed Giving — prove you paid your zakat or tithe without revealing your wealth or income. Amounts stay encrypted with Zama FHE on BNB Chain testnet.">
 <title>Sealed Giving — confidential zakat / tithe proof</title>
 <style>
-  :root { --bg:#0d1117; --card:#161b22; --line:#30363d; --text:#e6edf3; --muted:#9da7b1; --accent:#f0b90b; --ok:#3fb950; --bad:#f85149; }
-  * { box-sizing:border-box; }
-  body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--text); }
-  main { max-width:560px; margin:0 auto; padding:20px 16px 48px; }
-  h1 { font-size:28px; margin:8px 0 4px; }
-  .sub { color:var(--muted); margin:0 0 16px; line-height:1.45; }
-  .badge { display:inline-block; border:1px solid var(--accent); color:var(--accent); border-radius:999px; padding:2px 10px; font-size:12px; font-weight:600; }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px; margin:14px 0; }
-  .tabs { display:flex; gap:8px; }
-  .tabs button { flex:1; }
-  button { background:#21262d; color:var(--text); border:1px solid var(--line); border-radius:10px; padding:12px; font-size:16px; cursor:pointer; }
-  button.active { background:var(--accent); color:#111; border-color:var(--accent); font-weight:700; }
-  button.primary { background:var(--accent); color:#111; border-color:var(--accent); font-weight:700; width:100%; }
-  label { display:block; color:var(--muted); font-size:13px; margin:14px 0 6px; }
-  input { width:100%; padding:12px; font-size:17px; border-radius:10px; border:1px solid var(--line); background:#0d1117; color:var(--text); }
-  .row { display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px dashed var(--line); }
-  .row:last-child { border-bottom:none; }
-  .sealed { color:var(--muted); font-family:ui-monospace,monospace; font-size:13px; }
-  .ok { color:var(--ok); font-weight:700; } .bad { color:var(--bad); font-weight:700; }
-  .note { color:var(--muted); font-size:13px; line-height:1.5; }
-  .walletOpts { display:grid; gap:8px; margin-top:12px; }
-  .walletOpts a, .walletOpts button { display:block; text-align:center; text-decoration:none; background:#21262d; color:var(--text); border:1px solid var(--line); border-radius:10px; padding:12px; font-size:16px; cursor:pointer; }
-  .walletOpts a.primary { background:var(--accent); color:#111; border-color:var(--accent); font-weight:700; }
-  #status { min-height:20px; color:var(--muted); font-size:14px; margin-top:10px; }
+  :root{
+    --bg:#f6f7f9; --card:#ffffff; --ink:#14201d; --muted:#5b6b66; --faint:#8a9791;
+    --line:#e6eae8; --teal:#0b5e56; --teal-dark:#08463f; --teal-soft:#e7f2f0;
+    --gold:#c19a3d; --gold-soft:#faf3e3; --ok:#127a43; --ok-soft:#e6f4ec;
+    --bad:#b3261e; --bad-soft:#fbeae9; --radius:20px;
+    --shadow:0 1px 2px rgba(20,32,29,.05),0 12px 32px -12px rgba(20,32,29,.14);
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink);
+    background:
+      radial-gradient(720px 360px at 85% -80px, rgba(11,94,86,.10), transparent 65%),
+      radial-gradient(560px 320px at -10% 120px, rgba(193,154,61,.10), transparent 65%),
+      var(--bg);}
+  main{max-width:560px;margin:0 auto;padding:28px 18px 40px}
+  a{color:var(--teal);font-weight:600}
+  /* ---------- hero ---------- */
+  .hero{text-align:left;padding:6px 2px 4px}
+  .mark{width:52px;height:52px;border-radius:16px;background:linear-gradient(145deg,var(--teal),var(--teal-dark));
+    display:flex;align-items:center;justify-content:center;box-shadow:0 10px 22px -8px rgba(11,94,86,.55);margin-bottom:16px}
+  .mark svg{width:27px;height:27px}
+  .badges{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+  .badge{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:700;letter-spacing:.08em;
+    padding:5px 11px;border-radius:999px;background:var(--teal-soft);color:var(--teal-dark);border:1px solid #cfe4df}
+  .badge.gold{background:var(--gold-soft);color:#7a5c14;border-color:#ecd9ac}
+  .badge .dot{width:7px;height:7px;border-radius:50%;background:var(--ok)}
+  h1{font-size:34px;line-height:1.12;letter-spacing:-.02em;margin:0 0 10px;font-weight:800}
+  h1 .sealed-word{color:var(--teal)}
+  .sub{color:var(--muted);font-size:16px;line-height:1.55;margin:0}
+  .sub b{color:var(--ink)}
+  /* ---------- steps ---------- */
+  .steps{display:flex;align-items:flex-start;margin:22px 2px 4px}
+  .step{flex:1;min-width:0;text-align:center;position:relative}
+  .step:not(:last-child)::after{content:"";position:absolute;top:15px;left:calc(50% + 22px);right:calc(-50% + 22px);
+    border-top:2px dashed #cfd9d5}
+  .step .n{width:31px;height:31px;margin:0 auto 7px;border-radius:50%;background:var(--card);border:1.5px solid #cfd9d5;
+    color:var(--teal-dark);font-weight:800;font-size:14px;display:flex;align-items:center;justify-content:center;position:relative;z-index:1}
+  .step:first-child .n{background:var(--teal);border-color:var(--teal);color:#fff}
+  .step .t{font-size:12.5px;font-weight:700;color:var(--ink)}
+  .step .d{font-size:11.5px;color:var(--faint);margin-top:2px;line-height:1.35;padding:0 4px}
+  /* ---------- cards ---------- */
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:20px;margin:16px 0;box-shadow:var(--shadow)}
+  .card h2{font-size:17px;margin:0 0 4px;letter-spacing:-.01em}
+  .card .hint{color:var(--muted);font-size:13.5px;line-height:1.5;margin:0 0 14px}
+  .eyebrow{font-size:11px;font-weight:800;letter-spacing:.1em;color:var(--gold);text-transform:uppercase;margin:0 0 6px}
+  button{font-family:inherit;cursor:pointer;border-radius:14px;border:1px solid var(--line);background:#fff;color:var(--ink);
+    padding:13px 16px;font-size:15.5px;font-weight:600;transition:transform .08s ease,box-shadow .15s ease,background .15s ease}
+  button:active{transform:scale(.985)}
+  button:disabled{opacity:.55;cursor:wait}
+  button.primary{width:100%;background:linear-gradient(180deg,#0d6a60,var(--teal));border-color:var(--teal);color:#fff;
+    font-weight:700;font-size:16px;padding:15px 16px;box-shadow:0 10px 20px -10px rgba(11,94,86,.65)}
+  button.primary:hover{background:linear-gradient(180deg,#0e7568,#0a554d)}
+  button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid rgba(11,94,86,.35);outline-offset:2px}
+  #status{margin-top:13px;font-size:13.5px;line-height:1.55;color:var(--muted);background:#f4f7f6;
+    border:1px solid var(--line);border-radius:12px;padding:11px 13px;min-height:20px;word-break:break-word}
+  /* wallet options */
+  .walletOpts{display:grid;grid-template-columns:minmax(0,1fr);gap:9px;margin-top:14px}
+  .walletOpts a,.walletOpts button{overflow-wrap:break-word}
+  .walletOpts[hidden]{display:none}
+  .walletOpts a{display:block;text-align:center;text-decoration:none;border-radius:14px;padding:14px 16px;
+    font-size:15.5px;font-weight:700;border:1px solid var(--line);background:#fff;color:var(--ink)}
+  .walletOpts a.primary{background:var(--ink);border-color:var(--ink);color:#fff}
+  .walletOpts button{width:100%}
+  .note{color:var(--muted);font-size:13px;line-height:1.55}
+  /* tabs */
+  .tabs{display:flex;background:#eef2f1;border-radius:14px;padding:4px;gap:4px}
+  .tabs button{flex:1;min-width:0;border:none;background:transparent;color:var(--muted);padding:11px 8px;border-radius:11px;font-weight:700}
+  .tabs button.active{background:#fff;color:var(--teal-dark);box-shadow:0 2px 8px rgba(20,32,29,.10)}
+  label{display:block;font-size:13px;font-weight:700;color:var(--ink);margin:17px 0 7px}
+  label .lock{color:var(--gold);font-weight:700}
+  input{width:100%;padding:14px 15px;font-size:17px;border-radius:14px;border:1.5px solid var(--line);
+    background:#fbfcfc;color:var(--ink);font-family:inherit}
+  input:focus{border-color:var(--teal);background:#fff;outline:none;box-shadow:0 0 0 3px rgba(11,94,86,.15)}
+  .spacer{height:16px}
+  /* owner amounts */
+  .amounts{margin-top:18px;background:var(--teal-soft);border:1px solid #cfe4df;border-radius:16px;padding:6px 16px}
+  .row{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:12px 0;border-bottom:1px solid var(--line)}
+  .row:last-child{border-bottom:none}
+  .amounts .row{border-bottom-color:#cfe4df}
+  .row .k{color:var(--muted);font-size:13.5px;line-height:1.4}
+  .row .v{font-weight:700;text-align:right;word-break:break-all}
+  .blurred{filter:blur(4px);user-select:none;color:var(--faint);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:2px}
+  .sealed{display:inline-flex;align-items:center;gap:7px;color:var(--muted);font-size:13px;font-weight:600;white-space:nowrap}
+  .sealed svg{width:14px;height:14px;flex:none}
+  /* receipt hero */
+  #receiptCard{border:1.5px solid #d8e6e1;overflow:hidden;padding:0}
+  .receipt-head{padding:20px 20px 4px}
+  .receipt-body{padding:6px 20px 20px}
+  .fulfilled-hero{margin:14px 0 6px;border-radius:16px;background:#f4f7f6;border:1px dashed #cfd9d5;
+    text-align:center;padding:18px 14px}
+  .fulfilled-hero .fh-label{font-size:11px;font-weight:800;letter-spacing:.12em;color:var(--faint);text-transform:uppercase}
+  #rFulfilled{display:block;font-size:34px;font-weight:800;letter-spacing:-.01em;margin-top:5px}
+  #rFulfilled .ok{color:var(--ok)} #rFulfilled .bad{color:var(--bad)}
+  .ok{color:var(--ok);font-weight:800}.bad{color:var(--bad);font-weight:800}
+  /* footer */
+  footer{margin-top:26px;padding:20px 4px 0;border-top:1px solid var(--line);color:var(--muted);font-size:13px;line-height:1.65}
+  footer .trust{display:flex;flex-wrap:wrap;gap:8px 18px;margin-bottom:12px;font-weight:600}
+  footer .trust a{text-decoration:none}
+  footer .trust a:hover{text-decoration:underline}
+  .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;word-break:break-all}
+  @media (max-width:380px){h1{font-size:30px}.card{padding:17px}.receipt-head,.receipt-body{padding-left:17px;padding-right:17px}}
 </style>
 </head>
 <body>
 <main>
-  <span class="badge">BSC TESTNET · ZAMA SEASON 6</span>
-  <h1>Sealed Giving</h1>
-  <p class="sub">Prove you paid your zakat or tithe — without revealing your wealth or income.
-  Amounts stay encrypted on-chain with Zama FHE. The public receipt shows only: <b>fulfilled, yes or no</b>.</p>
+  <header class="hero">
+    <div class="mark" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="10" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15" r="1.6" fill="#f3d27a" stroke="none"/></svg>
+    </div>
+    <div class="badges">
+      <span class="badge"><span class="dot"></span>BNB CHAIN TESTNET · LIVE</span>
+      <span class="badge gold">ZAMA SEASON 6 · FHE</span>
+    </div>
+    <h1><span class="sealed-word">Sealed</span> Giving</h1>
+    <p class="sub">Prove you paid your zakat or tithe — without revealing your wealth or income.
+    Amounts stay encrypted on-chain with Zama FHE. The public receipt shows only one thing:
+    <b>fulfilled, yes or no</b>.</p>
+  </header>
 
-  <div class="card">
+  <div class="steps" aria-label="How it works">
+    <div class="step"><div class="n">1</div><div class="t">Declare</div><div class="d">wealth encrypted in your browser</div></div>
+    <div class="step"><div class="n">2</div><div class="t">Pay</div><div class="d">checked on ciphertext</div></div>
+    <div class="step"><div class="n">3</div><div class="t">Receipt</div><div class="d">public yes / no only</div></div>
+  </div>
+
+  <section class="card">
+    <p class="eyebrow">Your wallet</p>
+    <h2>Connect to declare &amp; pay</h2>
+    <p class="hint">Testnet only — gas is free tBNB, no real funds move. Receipt lookup below needs no wallet.</p>
     <button id="connect" class="primary">Connect wallet (BSC testnet)</button>
     <div id="walletOpts" class="walletOpts" hidden>
       <p class="note" style="margin:0">Safari / Chrome on your phone can't connect a wallet directly — this page must open <b>inside your wallet app</b>. Tap one:</p>
@@ -47,54 +143,78 @@
       <button id="copyLink" type="button">Copy page link (paste in any wallet browser)</button>
       <p class="note" style="margin:0">Receipt lookup below works right here, no wallet needed.</p>
     </div>
-    <div id="status">Loading…</div>
-  </div>
+    <div id="status" role="status" aria-live="polite">Loading…</div>
+  </section>
 
-  <div class="card">
-    <div class="tabs">
+  <section class="card">
+    <p class="eyebrow">Step 1 · Declare</p>
+    <h2>What are you giving on?</h2>
+    <p class="hint">Your amount is encrypted before it leaves this page. The contract works out what is due on the encrypted number — 2.5% zakat above nisab, 10% tithe.</p>
+    <div class="tabs" role="tablist">
       <button id="tabZakat" class="active">Zakat · 2.5%</button>
       <button id="tabTithe">Tithe · 10%</button>
     </div>
     <label id="baseLabel" for="base">Zakatable wealth (whole units, encrypted before sending)</label>
     <input id="base" type="number" min="0" inputmode="numeric" value="40000">
-    <label for="period">Period label (public, e.g. 1447H or 2026-12)</label>
+    <label for="period">Period label <span class="lock">(public, e.g. 1447H or 2026-12)</span></label>
     <input id="period" type="text" value="1447H">
     <p class="note" id="nisabNote"></p>
     <button id="declare" class="primary">1 · Declare (encrypted)</button>
     <div id="dueBox" hidden>
-      <div class="row"><span>Amount due — only you can decrypt this</span><b id="dueOut">🔒</b></div>
-      <div class="row"><span>Paid so far — only you can decrypt this</span><b id="paidOut">🔒</b></div>
-      <label for="payAmt">Payment amount (encrypted)</label>
+      <div class="amounts">
+        <div class="row"><span class="k">Amount due<br>only you can decrypt this</span><b class="v" id="dueOut">🔒</b></div>
+        <div class="row"><span class="k">Paid so far<br>only you can decrypt this</span><b class="v" id="paidOut">🔒</b></div>
+      </div>
+      <label for="payAmt">Step 2 · Payment amount <span class="lock">(encrypted)</span></label>
       <input id="payAmt" type="number" min="0" inputmode="numeric">
+      <div class="spacer"></div>
       <button id="pay" class="primary">2 · Pay (encrypted amount)</button>
-      <p class="note">Try paying 1 unit less than due — the receipt must stay <span class="bad">not fulfilled</span>. Then top up.</p>
+      <p class="note">Try paying 1 unit less than due — the receipt must stay <span class="bad">not fulfilled</span>. Then top up and watch it flip.</p>
     </div>
-  </div>
+  </section>
 
-  <div class="card" id="receiptCard" hidden>
-    <h3 style="margin-top:0">Public receipt <span class="sealed">(what anyone sees)</span></h3>
-    <div class="row"><span>Receipt</span><b id="rId"></b></div>
-    <div class="row"><span>Owner</span><b id="rOwner"></b></div>
-    <div class="row"><span>Mode</span><b id="rMode"></b></div>
-    <div class="row"><span>Period</span><b id="rPeriod"></b></div>
-    <div class="row"><span>Wealth / income</span><span class="sealed">🔒 encrypted</span></div>
-    <div class="row"><span>Amount due</span><span class="sealed">🔒 encrypted</span></div>
-    <div class="row"><span>Amount paid</span><span class="sealed">🔒 encrypted</span></div>
-    <div class="row"><span>Fulfilled</span><b id="rFulfilled"></b></div>
-  </div>
+  <section class="card" id="receiptCard" hidden>
+    <div class="receipt-head">
+      <p class="eyebrow">Step 3 · Public receipt</p>
+      <h2>What anyone sees</h2>
+      <div class="fulfilled-hero">
+        <div class="fh-label">Fulfilled</div>
+        <b id="rFulfilled">—</b>
+      </div>
+    </div>
+    <div class="receipt-body">
+      <div class="row"><span class="k">Receipt</span><b class="v" id="rId"></b></div>
+      <div class="row"><span class="k">Owner</span><b class="v" id="rOwner"></b></div>
+      <div class="row"><span class="k">Mode</span><b class="v" id="rMode"></b></div>
+      <div class="row"><span class="k">Period</span><b class="v" id="rPeriod"></b></div>
+      <div class="row"><span class="k">Wealth / income</span><span class="sealed"><span class="blurred" aria-hidden="true">40,000</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="4" y="10" width="16" height="10" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>encrypted</span></div>
+      <div class="row"><span class="k">Amount due</span><span class="sealed"><span class="blurred" aria-hidden="true">1,000</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="4" y="10" width="16" height="10" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>encrypted</span></div>
+      <div class="row"><span class="k">Amount paid</span><span class="sealed"><span class="blurred" aria-hidden="true">1,000</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="4" y="10" width="16" height="10" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>encrypted</span></div>
+    </div>
+  </section>
 
-  <div class="card">
-    <h3 style="margin-top:0">Verify a receipt</h3>
-    <label for="lookupId">Receipt ID</label>
+  <section class="card">
+    <p class="eyebrow">Verify</p>
+    <h2>Check any receipt</h2>
+    <p class="hint">No wallet needed — the fulfilled boolean is publicly decryptable. The amounts behind it are not.</p>
+    <label for="lookupId" style="margin-top:0">Receipt ID</label>
     <input id="lookupId" type="number" min="1" inputmode="numeric" placeholder="1">
-    <div style="height:10px"></div>
+    <div class="spacer"></div>
     <button id="lookup" class="primary">Look up public receipt</button>
-    <p class="note">No wallet needed: the fulfilled boolean is publicly decryptable. Amounts are not.</p>
-  </div>
+  </section>
 
-  <p class="note">Honesty boundary: FHE proves the maths on the numbers you submit — it cannot prove your declared
-  wealth is complete. Nisab/haul rules are simplified for this demo; not a fatwa, not financial advice.
-  Payment records an encrypted amount on-chain; it does not yet move a token (cUSDCMock transfer is the next step).</p>
+  <footer>
+    <div class="trust">
+      <a href="https://testnet.bscscan.com/address/0x980371d60bf70df9091d4b9ca60403afa7eeacc3" target="_blank" rel="noopener">Contract on BscScan ↗</a>
+      <a href="https://github.com/GoJackzi/sealed-giving" target="_blank" rel="noopener">Open source on GitHub ↗</a>
+      <span>BNB Smart Chain testnet · chain 97</span>
+    </div>
+    <p class="mono">SealedGiving · 0x980371d60bf70df9091d4b9ca60403afa7eeacc3</p>
+    <p><b>Honesty boundary:</b> FHE proves the maths on the numbers you submit — it cannot prove your declared
+    wealth is complete. Nisab/haul rules are simplified for this demo; not a fatwa, not financial advice.
+    Payment records an encrypted amount on-chain; it does not yet move a token (cUSDCMock transfer is the next step).
+    This page never asks for your seed phrase or private key.</p>
+  </footer>
 </main>
 <script>
   // Wallet deep links follow whatever host serves this page (Netlify today,
