@@ -42,8 +42,8 @@
     <button id="connect" class="primary">Connect wallet (BSC testnet)</button>
     <div id="walletOpts" class="walletOpts" hidden>
       <p class="note" style="margin:0">Safari / Chrome on your phone can't connect a wallet directly — this page must open <b>inside your wallet app</b>. Tap one:</p>
-      <a class="primary" href="https://link.metamask.io/dapp/classy-shortbread-04738f.netlify.app">Open in MetaMask</a>
-      <a href="https://link.trustwallet.com/open_url?coin_id=60&amp;url=https%3A%2F%2Fclassy-shortbread-04738f.netlify.app">Open in Trust Wallet</a>
+      <a id="openMetaMask" class="primary" href="#">Open in MetaMask</a>
+      <a id="openTrust" href="#">Open in Trust Wallet</a>
       <button id="copyLink" type="button">Copy page link (paste in any wallet browser)</button>
       <p class="note" style="margin:0">Receipt lookup below works right here, no wallet needed.</p>
     </div>
@@ -96,6 +96,14 @@
   wealth is complete. Nisab/haul rules are simplified for this demo; not a fatwa, not financial advice.
   Payment records an encrypted amount on-chain; it does not yet move a token (cUSDCMock transfer is the next step).</p>
 </main>
+<script>
+  // Wallet deep links follow whatever host serves this page (Netlify today,
+  // GitHub Pages next) — no hardcoded domain to go stale or stay flagged.
+  document.getElementById("openMetaMask").href =
+    "https://link.metamask.io/dapp/" + location.host + location.pathname;
+  document.getElementById("openTrust").href =
+    "https://link.trustwallet.com/open_url?coin_id=60&url=" + encodeURIComponent(location.href);
+</script>
 <script src="config.js"></script>
 <script type="module" src="app.js"></script>
 </body>

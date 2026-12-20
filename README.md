@@ -22,7 +22,8 @@ confidentialTransferFrom, so we state the current model honestly instead of faki
 
 ## Live on BSC testnet
 
-- App: https://classy-shortbread-04738f.netlify.app
+- App: https://gojackzi.github.io/sealed-giving/ (mirror: https://classy-shortbread-04738f.netlify.app)
+- Code: https://github.com/GoJackzi/sealed-giving
 - Contract: [`0x980371d60bf70df9091d4b9ca60403afa7eeacc3`](https://testnet.bscscan.com/address/0x980371d60bf70df9091d4b9ca60403afa7eeacc3) (nisab 5000)
 - Deploy tx: [`0x67d0d51f…a6cdc`](https://testnet.bscscan.com/tx/0x67d0d51fd27bb6d55ee5bb83deeb41ea920e3021dee94140a546b8a5979a6cdc)
 - Proof receipt #1: declare 40,000 → pay 999 (fulfilled **false**) → top up 1
