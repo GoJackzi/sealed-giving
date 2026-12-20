@@ -220,8 +220,8 @@
   </footer>
 </main>
 <script>
-  // Wallet deep links follow whatever host serves this page (Netlify today,
-  // GitHub Pages next) — no hardcoded domain to go stale or stay flagged.
+  // Wallet deep links follow whatever host serves this page (GitHub Pages)
+  // — no hardcoded domain to go stale or stay flagged.
   document.getElementById("openMetaMask").href =
     "https://link.metamask.io/dapp/" + location.host + location.pathname;
   document.getElementById("openTrust").href =
