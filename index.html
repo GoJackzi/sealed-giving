@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sealed Giving — confidential zakat / tithe proof</title>
+<style>
+  :root { --bg:#0d1117; --card:#161b22; --line:#30363d; --text:#e6edf3; --muted:#9da7b1; --accent:#f0b90b; --ok:#3fb950; --bad:#f85149; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--text); }
+  main { max-width:560px; margin:0 auto; padding:20px 16px 48px; }
+  h1 { font-size:28px; margin:8px 0 4px; }
+  .sub { color:var(--muted); margin:0 0 16px; line-height:1.45; }
+  .badge { display:inline-block; border:1px solid var(--accent); color:var(--accent); border-radius:999px; padding:2px 10px; font-size:12px; font-weight:600; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px; margin:14px 0; }
+  .tabs { display:flex; gap:8px; }
+  .tabs button { flex:1; }
+  button { background:#21262d; color:var(--text); border:1px solid var(--line); border-radius:10px; padding:12px; font-size:16px; cursor:pointer; }
+  button.active { background:var(--accent); color:#111; border-color:var(--accent); font-weight:700; }
+  button.primary { background:var(--accent); color:#111; border-color:var(--accent); font-weight:700; width:100%; }
+  label { display:block; color:var(--muted); font-size:13px; margin:14px 0 6px; }
+  input { width:100%; padding:12px; font-size:17px; border-radius:10px; border:1px solid var(--line); background:#0d1117; color:var(--text); }
+  .row { display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px dashed var(--line); }
+  .row:last-child { border-bottom:none; }
+  .sealed { color:var(--muted); font-family:ui-monospace,monospace; font-size:13px; }
+  .ok { color:var(--ok); font-weight:700; } .bad { color:var(--bad); font-weight:700; }
+  .note { color:var(--muted); font-size:13px; line-height:1.5; }
+  .walletOpts { display:grid; gap:8px; margin-top:12px; }
+  .walletOpts a, .walletOpts button { display:block; text-align:center; text-decoration:none; background:#21262d; color:var(--text); border:1px solid var(--line); border-radius:10px; padding:12px; font-size:16px; cursor:pointer; }
+  .walletOpts a.primary { background:var(--accent); color:#111; border-color:var(--accent); font-weight:700; }
+  #status { min-height:20px; color:var(--muted); font-size:14px; margin-top:10px; }
+</style>
+</head>
+<body>
+<main>
+  <span class="badge">BSC TESTNET · ZAMA SEASON 6</span>
+  <h1>Sealed Giving</h1>
+  <p class="sub">Prove you paid your zakat or tithe — without revealing your wealth or income.
+  Amounts stay encrypted on-chain with Zama FHE. The public receipt shows only: <b>fulfilled, yes or no</b>.</p>
+
+  <div class="card">
+    <button id="connect" class="primary">Connect wallet (BSC testnet)</button>
+    <div id="walletOpts" class="walletOpts" hidden>
+      <p class="note" style="margin:0">Safari / Chrome on your phone can't connect a wallet directly — this page must open <b>inside your wallet app</b>. Tap one:</p>
+      <a id="openMetaMask" class="primary" href="#">Open in MetaMask</a>
+      <a id="openTrust" href="#">Open in Trust Wallet</a>
+      <button id="copyLink" type="button">Copy page link (paste in any wallet browser)</button>
+      <p class="note" style="margin:0">Receipt lookup below works right here, no wallet needed.</p>
+    </div>
+    <div id="status">Loading…</div>
+  </div>
+
+  <div class="card">
+    <div class="tabs">
+      <button id="tabZakat" class="active">Zakat · 2.5%</button>
+      <button id="tabTithe">Tithe · 10%</button>
+    </div>
+    <label id="baseLabel" for="base">Zakatable wealth (whole units, encrypted before sending)</label>
+    <input id="base" type="number" min="0" inputmode="numeric" value="40000">
+    <label for="period">Period label (public, e.g. 1447H or 2026-12)</label>
+    <input id="period" type="text" value="1447H">
+    <p class="note" id="nisabNote"></p>
+    <button id="declare" class="primary">1 · Declare (encrypted)</button>
+    <div id="dueBox" hidden>
+      <div class="row"><span>Amount due — only you can decrypt this</span><b id="dueOut">🔒</b></div>
+      <div class="row"><span>Paid so far — only you can decrypt this</span><b id="paidOut">🔒</b></div>
+      <label for="payAmt">Payment amount (encrypted)</label>
+      <input id="payAmt" type="number" min="0" inputmode="numeric">
+      <button id="pay" class="primary">2 · Pay (encrypted amount)</button>
+      <p class="note">Try paying 1 unit less than due — the receipt must stay <span class="bad">not fulfilled</span>. Then top up.</p>
+    </div>
+  </div>
+
+  <div class="card" id="receiptCard" hidden>
+    <h3 style="margin-top:0">Public receipt <span class="sealed">(what anyone sees)</span></h3>
+    <div class="row"><span>Receipt</span><b id="rId"></b></div>
+    <div class="row"><span>Owner</span><b id="rOwner"></b></div>
+    <div class="row"><span>Mode</span><b id="rMode"></b></div>
+    <div class="row"><span>Period</span><b id="rPeriod"></b></div>
+    <div class="row"><span>Wealth / income</span><span class="sealed">🔒 encrypted</span></div>
+    <div class="row"><span>Amount due</span><span class="sealed">🔒 encrypted</span></div>
+    <div class="row"><span>Amount paid</span><span class="sealed">🔒 encrypted</span></div>
+    <div class="row"><span>Fulfilled</span><b id="rFulfilled"></b></div>
+  </div>
+
+  <div class="card">
+    <h3 style="margin-top:0">Verify a receipt</h3>
+    <label for="lookupId">Receipt ID</label>
+    <input id="lookupId" type="number" min="1" inputmode="numeric" placeholder="1">
+    <div style="height:10px"></div>
+    <button id="lookup" class="primary">Look up public receipt</button>
+    <p class="note">No wallet needed: the fulfilled boolean is publicly decryptable. Amounts are not.</p>
+  </div>
+
+  <p class="note">Honesty boundary: FHE proves the maths on the numbers you submit — it cannot prove your declared
+  wealth is complete. Nisab/haul rules are simplified for this demo; not a fatwa, not financial advice.
+  Payment records an encrypted amount on-chain; it does not yet move a token (cUSDCMock transfer is the next step).</p>
+</main>
+<script>
+  // Wallet deep links follow whatever host serves this page (Netlify today,
+  // GitHub Pages next) — no hardcoded domain to go stale or stay flagged.
+  document.getElementById("openMetaMask").href =
+    "https://link.metamask.io/dapp/" + location.host + location.pathname;
+  document.getElementById("openTrust").href =
+    "https://link.trustwallet.com/open_url?coin_id=60&url=" + encodeURIComponent(location.href);
+</script>
+<script src="config.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
