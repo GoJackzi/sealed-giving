@@ -12,6 +12,8 @@ window.SEALED_GIVING_CONFIG = {
   // Filled in after the BSC testnet deploy (phase 2). Empty = demo mode.
   contractAddress: "0x980371d60bf70df9091d4b9ca60403afa7eeacc3",
   nisab: 5000,
+  // Reown/WalletConnect public client ID (safe in frontend).
+  walletConnectProjectId: "7af0d3d20c31ad8254b1436641a1b106",
   zama: {
     wrappersRegistry: "0x84c5B9669b1BA109D31096c64AFEF1473Ac4Db43",
     cUSDCMock: "0xbD875FBC6048461f703691793049Da082CeF9e78",
