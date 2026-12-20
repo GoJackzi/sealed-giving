@@ -4,12 +4,13 @@
 // publicly decryptable) -> top up 1 (fulfilled=true) -> owner user-decrypts
 // due/paid with an EIP-712 permit. No approvals are granted by any step.
 import { createPublicClient, createWalletClient, http, formatEther, parseEventLogs } from "viem";
-import { privateKeyToAccount } from "viem/accounts";
-import { readFileSync } from "fs";
+import { privateKeyToAccount, generatePrivateKey } from "viem/accounts";
+import { readFileSync, writeFileSync, existsSync } from "fs";
 import { setFhevmRuntimeConfig, createFhevmClient, initFhevmRuntime } from "@fhevm/sdk/viem";
 import { bscTestnet, sepolia } from "@fhevm/sdk/chains";
 
-const CONTRACT = "0x980371d60bf70df9091d4b9ca60403afa7eeacc3";
+const CONTRACT = readFileSync(new URL("../frontend/config.js", import.meta.url), "utf8").match(/contractAddress: "([^"]+)"/)[1];
+console.log("contract", CONTRACT);
 const env = Object.fromEntries(
   readFileSync(new URL("../.env.testnet", import.meta.url), "utf8")
     .split("\n").filter(Boolean).map((l) => l.split(/=(.*)/s).slice(0, 2))
@@ -112,9 +113,49 @@ const dueClear = await fhe.decryptValue({ encryptedValue: r.due, contractAddress
 const paidClear = await fhe.decryptValue({ encryptedValue: r.paid, contractAddress: CONTRACT, transportKeyPair, signedPermit });
 console.log("owner decrypt due =", dueClear.value.toString(), "paid =", paidClear.value.toString());
 
+// 5) Owner grants view to a second test wallet; viewer decrypts with own permit.
+//    Ungranted stranger must be refused. Grant is permanent (no ACL revoke).
+const viewerEnvPath = new URL("../.env.viewer", import.meta.url);
+if (!existsSync(viewerEnvPath)) writeFileSync(viewerEnvPath, "VIEWER_PRIVATE_KEY=" + generatePrivateKey() + "\n", { mode: 0o600 });
+const viewerKey = readFileSync(viewerEnvPath, "utf8").match(/VIEWER_PRIVATE_KEY=(0x[0-9a-fA-F]+)/)[1];
+const viewer = privateKeyToAccount(viewerKey);
+const viewerWallet = createWalletClient({ account: viewer, chain, transport: http(rpc) });
+console.log("viewer", viewer.address);
+const grant = await send("grantView", [receiptId, viewer.address]);
+console.log("isViewer", await pub.readContract({ address: CONTRACT, abi, functionName: "isViewer", args: [receiptId, viewer.address] }));
+
+async function decryptAs(acct, wal, handle) {
+  const kp = await fhe.generateTransportKeyPair();
+  const permit = await fhe.signLegacyDecryptionPermit({
+    contractAddresses: [CONTRACT],
+    startTimestamp: Math.floor(Date.now() / 1000),
+    durationSeconds: 7 * 24 * 3600,
+    signerAddress: acct.address,
+    signer: { signTypedData: (args) => wal.signTypedData({ ...args, account: acct }) },
+    transportKeyPair: kp,
+  });
+  const res = await fhe.decryptValue({ encryptedValue: handle, contractAddress: CONTRACT, transportKeyPair: kp, signedPermit: permit });
+  return res.value;
+}
+const r2 = await getReceipt(receiptId);
+const viewerBase = await decryptAs(viewer, viewerWallet, r2.base);
+const viewerDue = await decryptAs(viewer, viewerWallet, r2.due);
+const viewerPaid = await decryptAs(viewer, viewerWallet, r2.paid);
+console.log("viewer decrypt base =", viewerBase.toString(), "due =", viewerDue.toString(), "paid =", viewerPaid.toString());
+
+const stranger = privateKeyToAccount(generatePrivateKey());
+const strangerWallet = createWalletClient({ account: stranger, chain, transport: http(rpc) });
+let strangerRefused = false;
+try { await decryptAs(stranger, strangerWallet, r2.due); } catch (e) { strangerRefused = true; console.log("stranger decrypt refused:", String(e.message || e).slice(0, 160)); }
+console.log("stranger", stranger.address, "refused =", strangerRefused);
+
 console.log(JSON.stringify({
-  receiptId: receiptId.toString(),
+  contract: CONTRACT, receiptId: receiptId.toString(),
   afterUnderpay, afterTopup,
   due: dueClear.value.toString(), paid: paidClear.value.toString(),
-  ok: afterUnderpay === false && afterTopup === true && dueClear.value === 1000n && paidClear.value === 1000n,
+  grantTx: grant.hash, viewer: viewer.address,
+  viewerBase: viewerBase.toString(), viewerDue: viewerDue.toString(), viewerPaid: viewerPaid.toString(),
+  strangerRefused,
+  ok: afterUnderpay === false && afterTopup === true && dueClear.value === 1000n && paidClear.value === 1000n
+    && viewerBase === 40000n && viewerDue === 1000n && viewerPaid === 1000n && strangerRefused,
 }));

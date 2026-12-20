@@ -14,3 +14,4 @@ video/*.onnx
 video/*.onnx.json
 video/*.mp4
 sealed-giving-frontend.zip
+.env.viewer

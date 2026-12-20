@@ -12,7 +12,7 @@ const TITHE = 1;
 void describe("SealedGiving", async function () {
   const connection = await network.create();
   const { fhevm, viem } = connection;
-  const [alice, bob] = await viem.getWalletClients();
+  const [alice, bob, carol] = await viem.getWalletClients();
 
   async function deploy() {
     return viem.deployContract("SealedGiving", [NISAB]);
@@ -182,6 +182,52 @@ void describe("SealedGiving", async function () {
     const id = await declare(c, TITHE, "2026-12", 3000n);
     await assert.rejects(pay(c, id, 300n, bob));
     assert.equal(await fulfilledOf(c, id), false);
+  });
+
+  void it("owner grants view: viewer can decrypt due/paid, incl. after top-up", async function () {
+    const c = await deploy();
+    const id = await declare(c, ZAKAT, "1447H", 40000n); // due 1000
+    await pay(c, id, 999n);
+    // Before grant, bob is refused.
+    let r = await receipt(c, id);
+    await assert.rejects(
+      fhevm.helpers.decryptUint64({ euint64: r.encryptedDue, contractAddress: c.address, userAddress: bob.account.address }),
+    );
+    await c.write.grantView([id, bob.account.address]);
+    assert.equal(await c.read.isViewer([id, bob.account.address]), true);
+    r = await receipt(c, id);
+    assert.equal(
+      await fhevm.helpers.decryptUint64({ euint64: r.encryptedDue, contractAddress: c.address, userAddress: bob.account.address }),
+      1000n,
+    );
+    assert.equal(
+      await fhevm.helpers.decryptUint64({ euint64: r.encryptedPaid, contractAddress: c.address, userAddress: bob.account.address }),
+      999n,
+    );
+    assert.equal(
+      await fhevm.helpers.decryptUint64({ euint64: r.encryptedBase, contractAddress: c.address, userAddress: bob.account.address }),
+      40000n,
+    );
+    // Top-up creates new paid handle; granted viewer keeps access.
+    await pay(c, id, 1n);
+    r = await receipt(c, id);
+    assert.equal(
+      await fhevm.helpers.decryptUint64({ euint64: r.encryptedPaid, contractAddress: c.address, userAddress: bob.account.address }),
+      1000n,
+    );
+    // Ungranted carol still refused.
+    await assert.rejects(
+      fhevm.helpers.decryptUint64({ euint64: r.encryptedDue, contractAddress: c.address, userAddress: carol.account.address }),
+    );
+  });
+
+  void it("stranger cannot grant view; zero viewer reverts", async function () {
+    const c = await deploy();
+    const id = await declare(c, TITHE, "2026-12", 3000n);
+    const asBob = await viem.getContractAt("SealedGiving", c.address, { client: { wallet: bob } });
+    await assert.rejects(asBob.write.grantView([id, bob.account.address]));
+    await assert.rejects(c.write.grantView([id, "0x0000000000000000000000000000000000000000"]));
+    await assert.rejects(c.write.grantView([999n, bob.account.address]));
   });
 
   void it("unknown receipt reverts", async function () {

@@ -250,7 +250,7 @@ $("declare").onclick = async () => {
     if (receipt.status !== "success") throw new Error("declare tx reverted");
     const logs = parseEventLogs({ abi: await loadAbi(), logs: receipt.logs, eventName: "Declared" });
     receiptId = logs[0].args.receiptId;
-    $("lookupId").value = receiptId.toString();
+    $("lookupId").value = receiptId.toString(); $("shareId").value = receiptId.toString(); $("decryptId").value = receiptId.toString();
     $("dueBox").hidden = false;
     const { fulfilled } = await renderReceipt(receiptId);
     status(`Receipt #${receiptId} declared on BSC testnet (${txLink(hash)}). Public fulfilled: <b>${fulfilled ? "YES" : "NO"}</b>. Now decrypt your due (only you can) and pay.`);
@@ -292,10 +292,65 @@ $("lookup").onclick = async () => {
     if (id <= 0n) return alert("Enter a receipt ID.");
     busy("lookup", true, "Decrypting public boolean…");
     const { fulfilled } = await renderReceipt(id);
-    status(`Public receipt #${id}: fulfilled = <b>${fulfilled ? "YES ✓" : "NO ✗"}</b>. Wealth, due and paid stay encrypted — only the owner can decrypt them.`);
+    status(`Public receipt #${id}: fulfilled = <b>${fulfilled ? "YES ✓" : "NO ✗"}</b>. Wealth, due and paid stay encrypted — only the owner (or a granted viewer) can decrypt them.`);
   } catch (e) {
     status("Lookup failed: " + (e.shortMessage || e.message || e));
   } finally { busy("lookup", false, "Look up public receipt"); }
+};
+
+$("grantView").onclick = async () => {
+  try {
+    if (!account) await connect();
+    if (!account) return;
+    const id = BigInt($("shareId").value || "0");
+    const viewer = ($("viewerAddr").value || "").trim();
+    if (id <= 0n) return alert("Enter your receipt ID.");
+    if (!/^0x[0-9a-fA-F]{40}$/.test(viewer)) return alert("Enter a valid viewer wallet address (0x…).");
+    if (!confirm(`Grant PERMANENT decrypt access to receipt #${id} amounts to ${viewer}?\n\nThis cannot be revoked — the viewer keeps access forever, including after future top-ups.`)) return;
+    busy("grantView", true, "Confirm in wallet…");
+    const hash = await wallet.writeContract({
+      address: CONTRACT, abi: await loadAbi(), functionName: "grantView", args: [id, viewer],
+    });
+    status("Grant sent: " + txLink(hash) + " — waiting…");
+    const receipt = await pub.waitForTransactionReceipt({ hash });
+    if (receipt.status !== "success") throw new Error("grantView tx reverted (only the receipt owner can grant)");
+    status(`View access granted ✓ — ${viewer.slice(0, 6)}…${viewer.slice(-4)} can now decrypt receipt #${id} amounts with their own wallet (permanent). (${txLink(hash)})`);
+  } catch (e) {
+    status("Grant failed: " + (e.shortMessage || e.message || e));
+  } finally { busy("grantView", false, "Grant view access (permanent)"); }
+};
+
+$("decryptMine").onclick = async () => {
+  try {
+    if (!account) await connect();
+    if (!account) return;
+    const id = BigInt($("decryptId").value || "0");
+    if (id <= 0n) return alert("Enter a receipt ID.");
+    busy("decryptMine", true, "Checking access…");
+    const r = await getReceipt(id);
+    const isOwner = r.owner.toLowerCase() === account.toLowerCase();
+    let granted = false;
+    if (!isOwner) {
+      granted = await pub.readContract({ address: CONTRACT, abi: await loadAbi(), functionName: "isViewer", args: [id, account] });
+    }
+    if (!isOwner && !granted) {
+      $("decryptedBox").hidden = true;
+      status(`Receipt #${id}: this wallet (${account.slice(0, 6)}…${account.slice(-4)}) is <b>not the owner and has no view grant</b> — amounts stay sealed. Ask the owner to grant view access to your address.`);
+      return;
+    }
+    busy("decryptMine", true, "Sign permit & decrypting…");
+    const base = await ownerDecrypt(r.base);
+    const due = await ownerDecrypt(r.due);
+    const paid = await ownerDecrypt(r.paid);
+    $("decryptedBox").hidden = false;
+    $("decBase").textContent = base.toLocaleString() + " units";
+    $("decDue").textContent = due.toLocaleString() + " units";
+    $("decPaid").textContent = paid.toLocaleString() + " units";
+    await renderReceipt(id);
+    status(`Receipt #${id} decrypted for ${isOwner ? "owner" : "granted viewer"} ✓ — shown only in this browser, amounts stay encrypted on-chain.`);
+  } catch (e) {
+    status("Decrypt failed: " + (e.shortMessage || e.message || e));
+  } finally { busy("decryptMine", false, "Decrypt my amounts"); }
 };
 
 setMode("zakat");

@@ -23,7 +23,11 @@ import {ZamaMultiChainConfig} from "@fhevm/solidity/config/ZamaConfig.sol";
 ///   3. The receipt is public: owner, mode, period, timestamps, and a
 ///      `fulfilled` boolean that anyone may decrypt. The base, the due and
 ///      the paid amounts are NEVER publicly decryptable — only the owner
-///      holds ACL rights to them.
+///      holds ACL rights to them, unless the owner explicitly grants view
+///      access to a specific address via grantView (e.g. a zakat authority
+///      or auditor). FHE ACL grants in fhevm-solidity 0.14.9 have no
+///      revoke/disallow: a view grant is PERMANENT for that receipt,
+///      including amounts after future top-up payments. Grant carefully.
 ///
 /// Phase-1 honesty boundary (also in the docs):
 ///   - `pay` records an encrypted amount; it does not yet move a confidential
@@ -64,15 +68,22 @@ contract SealedGiving is ZamaMultiChainConfig {
     uint256 public totalReceipts;
 
     mapping(uint256 => Receipt) private _receipts;
+    /// @notice Addresses the owner has granted permanent view access to.
+    mapping(uint256 => address[]) private _viewers;
+    mapping(uint256 => mapping(address => bool)) private _isViewer;
 
     event Declared(uint256 indexed receiptId, address indexed owner, Mode mode, string period, uint64 declaredAt);
     /// @notice Emitted on every payment/top-up. Carries NO amounts — only the
     ///         publicly-decryptable fulfilled handle.
     event Paid(uint256 indexed receiptId, address indexed owner, bytes32 fulfilledHandle, uint64 paidAt);
+    /// @notice Owner granted a viewer permanent decrypt access to the
+    ///         receipt amounts. Carries no amounts.
+    event ViewGranted(uint256 indexed receiptId, address indexed viewer);
 
     error ReceiptNotFound();
     error NotReceiptOwner();
     error EmptyPeriod();
+    error ZeroViewer();
 
     constructor(uint64 nisab_) {
         nisab = nisab_;
@@ -133,7 +144,34 @@ contract SealedGiving is ZamaMultiChainConfig {
         FHE.makePubliclyDecryptable(r.fulfilled);
 
         _allowOwner(r);
+        _allowViewers(receiptId, r);
         emit Paid(receiptId, msg.sender, ebool.unwrap(r.fulfilled), r.lastPaidAt);
+    }
+
+    /// @notice Grant a specific address (e.g. zakat authority / auditor)
+    ///         decrypt access to this receipt's base, due and paid amounts.
+    /// @dev Only the receipt owner may grant. WARNING: FHE ACL in
+    ///      fhevm-solidity 0.14.9 provides allow/allowTransient but no
+    ///      revoke — this grant is PERMANENT and cannot be undone, and it
+    ///      also covers the paid amount after future top-ups (viewers are
+    ///      re-allowed on new handles in pay). The viewer decrypts with
+    ///      their own wallet EIP-712 permit; amounts never become public.
+    function grantView(uint256 receiptId, address viewer) external {
+        Receipt storage r = _receipts[receiptId];
+        if (!r.exists) revert ReceiptNotFound();
+        if (r.owner != msg.sender) revert NotReceiptOwner();
+        if (viewer == address(0)) revert ZeroViewer();
+        if (!_isViewer[receiptId][viewer]) {
+            _isViewer[receiptId][viewer] = true;
+            _viewers[receiptId].push(viewer);
+        }
+        _allowViewer(r, viewer);
+        emit ViewGranted(receiptId, viewer);
+    }
+
+    /// @notice Whether an address holds owner-granted view access.
+    function isViewer(uint256 receiptId, address viewer) external view returns (bool) {
+        return _isViewer[receiptId][viewer];
     }
 
     /// @notice Public receipt view. Amounts are ciphertext handles only;
@@ -182,8 +220,21 @@ contract SealedGiving is ZamaMultiChainConfig {
         return FHE.select(atOrAboveNisab, zakatDue, FHE.asEuint64(0));
     }
 
-    /// @dev ACL: contract keeps compute rights; ONLY the owner may decrypt
-    ///      base/due/paid. Nobody else is ever allowed on those handles.
+    function _allowViewer(Receipt storage r, address viewer) internal {
+        FHE.allow(r.encryptedBase, viewer);
+        FHE.allow(r.encryptedDue, viewer);
+        FHE.allow(r.encryptedPaid, viewer);
+    }
+
+    function _allowViewers(uint256 receiptId, Receipt storage r) internal {
+        address[] storage viewers = _viewers[receiptId];
+        for (uint256 i = 0; i < viewers.length; i++) {
+            _allowViewer(r, viewers[i]);
+        }
+    }
+
+    /// @dev ACL: contract keeps compute rights; owner may decrypt
+    ///      base/due/paid, plus any viewer the owner granted via grantView.
     function _allowOwner(Receipt storage r) internal {
         FHE.allowThis(r.encryptedBase);
         FHE.allow(r.encryptedBase, r.owner);

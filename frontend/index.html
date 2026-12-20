@@ -206,13 +206,43 @@
     <button id="lookup" class="primary">Look up public receipt</button>
   </section>
 
+  <section class="card">
+    <p class="eyebrow">Share view</p>
+    <h2>Let someone decrypt your amounts</h2>
+    <p class="hint">Owner only: grant a specific address (e.g. a zakat authority or auditor) decrypt access to your receipt's wealth, due and paid. They decrypt with their own wallet — amounts never become public.</p>
+    <p class="note" style="background:var(--gold-soft);border:1px solid #ecd9ac;border-radius:12px;padding:11px 13px"><b>⚠ Permanent:</b> FHE access grants cannot be revoked. The viewer keeps decrypt access to this receipt forever, including after future top-up payments. Only grant to an address you trust.</p>
+    <label for="shareId">Your receipt ID</label>
+    <input id="shareId" type="number" min="1" inputmode="numeric" placeholder="1">
+    <label for="viewerAddr">Viewer wallet address</label>
+    <input id="viewerAddr" type="text" placeholder="0x…" autocomplete="off" spellcheck="false">
+    <div class="spacer"></div>
+    <button id="grantView" class="primary">Grant view access (permanent)</button>
+  </section>
+
+  <section class="card">
+    <p class="eyebrow">Decrypt</p>
+    <h2>Decrypt my amounts</h2>
+    <p class="hint">Works any time, in any session — for the receipt owner <b>and</b> anyone the owner granted view access. Connect the wallet, sign a free EIP-712 permit (no gas, no transfer), see the amounts. Nobody else can.</p>
+    <label for="decryptId" style="margin-top:0">Receipt ID</label>
+    <input id="decryptId" type="number" min="1" inputmode="numeric" placeholder="1">
+    <div class="spacer"></div>
+    <button id="decryptMine" class="primary">Decrypt my amounts</button>
+    <div id="decryptedBox" hidden>
+      <div class="amounts">
+        <div class="row"><span class="k">Wealth / income</span><b class="v" id="decBase">🔒</b></div>
+        <div class="row"><span class="k">Amount due</span><b class="v" id="decDue">🔒</b></div>
+        <div class="row"><span class="k">Amount paid</span><b class="v" id="decPaid">🔒</b></div>
+      </div>
+    </div>
+  </section>
+
   <footer>
     <div class="trust">
-      <a href="https://testnet.bscscan.com/address/0x980371d60bf70df9091d4b9ca60403afa7eeacc3" target="_blank" rel="noopener">Contract on BscScan ↗</a>
+      <a href="https://testnet.bscscan.com/address/0x92a78e04b464d91fc43dd289aad355fb47d66e3c" target="_blank" rel="noopener">Contract on BscScan ↗</a>
       <a href="https://github.com/GoJackzi/sealed-giving" target="_blank" rel="noopener">Open source on GitHub ↗</a>
       <span>BNB Smart Chain testnet · chain 97</span>
     </div>
-    <p class="mono">SealedGiving · 0x980371d60bf70df9091d4b9ca60403afa7eeacc3</p>
+    <p class="mono">SealedGiving · 0x92a78e04b464d91fc43dd289aad355fb47d66e3c</p>
     <p><b>Honesty boundary:</b> FHE proves the maths on the numbers you submit — it cannot prove your declared
     wealth is complete. Nisab/haul rules are simplified for this demo; not a fatwa, not financial advice.
     Payment records an encrypted amount on-chain; it does not yet move a token (cUSDCMock transfer is the next step).

@@ -2,7 +2,7 @@
 // testnet-only wallet in ../.env.testnet. Never prints the private key.
 import { createPublicClient, createWalletClient, http, formatEther } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
-import { readFileSync, writeFileSync } from "fs";
+import { readFileSync, writeFileSync, appendFileSync } from "fs";
 
 const env = Object.fromEntries(
   readFileSync(new URL("../.env.testnet", import.meta.url), "utf8")
@@ -28,7 +28,8 @@ const code = await pub.getCode({ address: receipt.contractAddress });
 console.log("codeBytes", (code.length - 2) / 2);
 
 const explorer = "https://testnet.bscscan.com";
-writeFileSync(new URL("../DEPLOYMENT.md", import.meta.url), `# Sealed Giving — BSC testnet deployment
+appendFileSync(new URL("../DEPLOYMENT.md", import.meta.url), `
+## v2 deployment (owner-granted view permit, grantView)
 
 - Network: BNB Smart Chain Testnet (chainId 97)
 - Contract: \`${receipt.contractAddress}\`

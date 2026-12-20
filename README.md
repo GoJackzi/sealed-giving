@@ -13,6 +13,12 @@ the BNB Privacy Hackathon — BNB Smart Chain **testnet** (chainId 97).
    `paid ≥ due` entirely on ciphertext. Underpaying cannot produce a fulfilled receipt.
 3. **Receipt** — public: owner, mode, period, timestamps, and a `fulfilled` boolean anyone
    may decrypt. Amounts are never publicly decryptable.
+4. **Share view (v2)** — the owner may `grantView(receiptId, viewer)` to let a specific
+   address (e.g. a zakat authority or auditor) decrypt base/due/paid with their own
+   wallet permit. **Permanent:** FHE ACL in `@fhevm/solidity` 0.14.9 has no revoke, so
+   the grant cannot be undone and covers future top-ups — the UI warns before granting.
+   Anyone not owner/granted is refused. "Decrypt my amounts" in the app works for
+   owner and granted viewers in any session.
 
 Payment records the encrypted amount on-chain; it does not yet move a token.
 cUSDCMock (ERC-7984, BSC testnet `0xbD875FBC6048461f703691793049Da082CeF9e78`,
@@ -24,8 +30,8 @@ confidentialTransferFrom, so we state the current model honestly instead of faki
 
 - App: https://gojackzi.github.io/sealed-giving/ (GitHub Pages only; former Netlify site classy-shortbread-04738f abandoned 2026-12-20 — hitting account limits, do not use)
 - Code: https://github.com/GoJackzi/sealed-giving
-- Contract: [`0x980371d60bf70df9091d4b9ca60403afa7eeacc3`](https://testnet.bscscan.com/address/0x980371d60bf70df9091d4b9ca60403afa7eeacc3) (nisab 5000)
-- Deploy tx: [`0x67d0d51f…a6cdc`](https://testnet.bscscan.com/tx/0x67d0d51fd27bb6d55ee5bb83deeb41ea920e3021dee94140a546b8a5979a6cdc)
+- Contract: [`0x92a78e04b464d91fc43dd289aad355fb47d66e3c`](https://testnet.bscscan.com/address/0x92a78e04b464d91fc43dd289aad355fb47d66e3c) (nisab 5000, v2 with grantView)
+- Deploy tx (v2, grantView): [`0x3a2999a4…d11b3`](https://testnet.bscscan.com/tx/0x3a2999a4d84bbeb60b3bd1dddcbf27dd760f2e79874ccd1d660a24d0d08d11b3)
 - Proof receipt #1: declare 40,000 → pay 999 (fulfilled **false**) → top up 1
   (fulfilled **true**); owner-decrypted due/paid = 1000/1000. Txs in `DEPLOYMENT.md`.
 
@@ -37,7 +43,7 @@ not financial advice.
 
 ```sh
 npm install
-npm test          # 11 FHE tests on the local Hardhat network (mock/cleartext FHE)
+npm test          # 13 FHE tests on the local Hardhat network (mock/cleartext FHE)
 npm run build     # compile contracts
 node scripts/build-frontend.mjs           # bundle live frontend (esbuild, code-split)
 python3 -m http.server -d frontend 8080   # serve the live frontend locally
