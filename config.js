@@ -10,7 +10,7 @@ window.SEALED_GIVING_CONFIG = {
   explorer: "https://testnet.bscscan.com",
   relayerUrl: "https://relayer.testnet.zama.org",
   // Filled in after the BSC testnet deploy (phase 2). Empty = demo mode.
-  contractAddress: "0x980371d60bf70df9091d4b9ca60403afa7eeacc3",
+  contractAddress: "0x92a78e04b464d91fc43dd289aad355fb47d66e3c",
   nisab: 5000,
   // Reown/WalletConnect public client ID (safe in frontend).
   walletConnectProjectId: "7af0d3d20c31ad8254b1436641a1b106",
