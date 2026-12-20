@@ -22,6 +22,7 @@
     "viem": "2.58.14"
   },
   "dependencies": {
-    "@fhevm/solidity": "0.14.9"
+    "@fhevm/solidity": "0.14.9",
+    "@walletconnect/ethereum-provider": "2.26.2"
   }
 }

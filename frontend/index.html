@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Sealed Giving — prove you paid your zakat or tithe without revealing your wealth or income. Amounts stay encrypted with Zama FHE on BNB Chain testnet.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%230b5e56'/%3E%3Crect x='28' y='44' width='44' height='34' rx='7' fill='none' stroke='white' stroke-width='7'/%3E%3Cpath d='M38 44V34a12 12 0 0 1 24 0v10' fill='none' stroke='white' stroke-width='7'/%3E%3C/svg%3E">
 <title>Sealed Giving — confidential zakat / tithe proof</title>
 <style>
   :root{
@@ -137,8 +138,10 @@
     <p class="hint">Testnet only — gas is free tBNB, no real funds move. Receipt lookup below needs no wallet.</p>
     <button id="connect" class="primary">Connect wallet (BSC testnet)</button>
     <div id="walletOpts" class="walletOpts" hidden>
-      <p class="note" style="margin:0">Safari / Chrome on your phone can't connect a wallet directly — this page must open <b>inside your wallet app</b>. Tap one:</p>
-      <a id="openMetaMask" class="primary" href="#">Open in MetaMask</a>
+      <p class="note" style="margin:0">Connect from this browser with WalletConnect — you approve and sign inside your wallet app, this page stays here:</p>
+      <button id="connectWC" class="primary" type="button">Connect with WalletConnect</button>
+      <p class="note" style="margin:0">Or open this page <b>inside your wallet app</b>:</p>
+      <a id="openMetaMask" href="#">Open in MetaMask</a>
       <a id="openTrust" href="#">Open in Trust Wallet</a>
       <button id="copyLink" type="button">Copy page link (paste in any wallet browser)</button>
       <p class="note" style="margin:0">Receipt lookup below works right here, no wallet needed.</p>

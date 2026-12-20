@@ -56,7 +56,55 @@ function getProvider() {
 
 function showWalletOptions() {
   $("walletOpts").hidden = false;
-  status("No wallet in this browser — open this page inside your wallet app using a button above. Receipt lookup below works without a wallet.");
+  status("No wallet in this browser — connect with WalletConnect above (sign in your wallet app), or open this page inside your wallet app. Receipt lookup below works without a wallet.");
+}
+
+let activeProvider = null;
+
+function resetConnection() {
+  account = null; wallet = null; permit = null; activeProvider = null;
+  $("connect").textContent = "Connect wallet (BSC testnet)";
+}
+
+function watchProvider(provider) {
+  if (!provider.on || provider.__sealedWatched) return;
+  provider.__sealedWatched = true;
+  provider.on("accountsChanged", (accounts) => {
+    if (!accounts || accounts.length === 0) { resetConnection(); status("Wallet disconnected."); }
+    else if (account && accounts[0].toLowerCase() !== account.toLowerCase()) {
+      account = accounts[0]; permit = null;
+      wallet = createWalletClient({ account, chain: bscChain, transport: custom(provider) });
+      $("connect").textContent = `Connected ${account.slice(0, 6)}…${account.slice(-4)} · BSC testnet`;
+    }
+  });
+  provider.on("disconnect", () => { resetConnection(); status("Wallet disconnected."); });
+  provider.on("session_delete", () => { resetConnection(); status("WalletConnect session ended."); });
+}
+
+// Shared finalize for injected and WalletConnect providers: both are
+// EIP-1193, so viem custom transport + signTypedData (EIP-712 permit)
+// work identically over either.
+async function finalizeConnect(provider, accounts) {
+  try {
+    await provider.request({ method: "wallet_switchEthereumChain", params: [{ chainId: cfg.chainIdHex }] });
+  } catch (e) {
+    if (e && e.code === 4902) {
+      await provider.request({
+        method: "wallet_addEthereumChain",
+        params: [{ chainId: cfg.chainIdHex, chainName: cfg.chainName, rpcUrls: [cfg.rpcUrl], nativeCurrency: { name: "tBNB", symbol: "tBNB", decimals: 18 }, blockExplorerUrls: [cfg.explorer] }],
+      });
+    } else if (!provider.isWalletConnect) throw e;
+    // WalletConnect session is already scoped to chain 97; some wallets
+    // reject switch/add over WC even when already on the right chain.
+  }
+  account = accounts[0];
+  activeProvider = provider;
+  watchProvider(provider);
+  wallet = createWalletClient({ account, chain: bscChain, transport: custom(provider) });
+  permit = null;
+  $("walletOpts").hidden = true;
+  $("connect").textContent = `Connected ${account.slice(0, 6)}…${account.slice(-4)} · BSC testnet`;
+  status(`Live contract <a href="${cfg.explorer}/address/${CONTRACT}" target="_blank" rel="noopener">${CONTRACT.slice(0, 10)}…</a> · nisab ${cfg.nisab.toLocaleString()} units. Testnet only — gas is free tBNB.`);
 }
 
 async function connect() {
@@ -67,23 +115,42 @@ async function connect() {
   }
   const provider = getProvider();
   if (!provider) { showWalletOptions(); return; }
-  $("walletOpts").hidden = true;
   const accounts = await provider.request({ method: "eth_requestAccounts" });
+  await finalizeConnect(provider, accounts);
+}
+
+async function connectWalletConnect() {
+  busy("connectWC", true, "Opening WalletConnect…");
   try {
-    await provider.request({ method: "wallet_switchEthereumChain", params: [{ chainId: cfg.chainIdHex }] });
-  } catch (e) {
-    if (e && e.code === 4902) {
-      await provider.request({
-        method: "wallet_addEthereumChain",
-        params: [{ chainId: cfg.chainIdHex, chainName: cfg.chainName, rpcUrls: [cfg.rpcUrl], nativeCurrency: { name: "tBNB", symbol: "tBNB", decimals: 18 }, blockExplorerUrls: [cfg.explorer] }],
-      });
-    } else throw e;
+    status("Loading WalletConnect — approve the connection in your wallet app…");
+    const { createWcProvider } = await import("./wc.js");
+    const provider = await createWcProvider(cfg);
+    const accounts = provider.accounts && provider.accounts.length
+      ? provider.accounts
+      : await provider.enable();
+    if (!accounts || accounts.length === 0) throw new Error("no account returned by wallet");
+    await finalizeConnect(provider, accounts);
+  } finally { busy("connectWC", false, "Connect with WalletConnect"); }
+}
+
+// Silent session restore for returning WalletConnect users only —
+// the WC bundle is not loaded for anyone else.
+async function restoreWcSession() {
+  // Inline check first so the WalletConnect bundle stays unloaded
+  // for visitors with no previous session.
+  let hasSession = false;
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith("wc@2:")) { hasSession = true; break; }
+    }
+  } catch { /* storage unavailable */ }
+  if (!hasSession || getProvider()) return;
+  const { createWcProvider } = await import("./wc.js");
+  const provider = await createWcProvider(cfg);
+  if (provider.session && provider.accounts && provider.accounts.length) {
+    await finalizeConnect(provider, provider.accounts);
   }
-  account = accounts[0];
-  wallet = createWalletClient({ account, chain: bscChain, transport: custom(provider) });
-  permit = null;
-  $("connect").textContent = `Connected ${account.slice(0, 6)}…${account.slice(-4)} · BSC testnet`;
-  status(`Live contract <a href="${cfg.explorer}/address/${CONTRACT}" target="_blank" rel="noopener">${CONTRACT.slice(0, 10)}…</a> · nisab ${cfg.nisab.toLocaleString()} units. Testnet only — gas is free tBNB.`);
 }
 
 async function encrypt64(value) {
@@ -158,6 +225,8 @@ $("tabZakat").onclick = () => setMode("zakat");
 setTimeout(() => { if (!getProvider() && !account) $("walletOpts").hidden = false; }, 600);
 $("tabTithe").onclick = () => setMode("tithe");
 $("connect").onclick = () => connect().catch((e) => status("Wallet connection failed: " + (e.shortMessage || e.message || e)));
+$("connectWC").onclick = () => connectWalletConnect().catch((e) => status("WalletConnect failed: " + (e.shortMessage || e.message || e) + " — you can also open this page inside your wallet app below."));
+restoreWcSession().catch(() => { /* stale session: user can reconnect manually */ });
 $("copyLink").onclick = async () => {
   try { await navigator.clipboard.writeText(location.href); $("copyLink").textContent = "Copied ✓ — paste it in your wallet app browser"; }
   catch { $("copyLink").textContent = location.href; }

@@ -1,1 +1,0 @@
-import{a as r}from"./chunk-476ZUILE.js";function t(){let e=import.meta.url;return typeof e=="string"&&e.length>0?e:typeof process<"u"&&typeof process.versions?.node=="string"&&typeof __filename=="string"&&typeof r=="function"?r("node:url").pathToFileURL(__filename).href:e}var o=t();export{o as wasmBaseUrl};
