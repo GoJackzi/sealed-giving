@@ -3,6 +3,7 @@ pragma solidity ^0.8.24;
 
 import {FHE, ebool, euint64, externalEuint64} from "@fhevm/solidity/lib/FHE.sol";
 import {ZamaMultiChainConfig} from "@fhevm/solidity/config/ZamaConfig.sol";
+import {IERC7984Minimal} from "./interfaces/IERC7984Minimal.sol";
 
 /// @title Sealed Giving — confidential zakat / tithe proof
 /// @notice Prove you gave what was due, without revealing your wealth or income.
@@ -18,8 +19,14 @@ import {ZamaMultiChainConfig} from "@fhevm/solidity/config/ZamaConfig.sol";
 ///      computes the encrypted amount due on ciphertext. Only the declarer
 ///      can decrypt their own base and due (ACL).
 ///   2. pay(receiptId, encryptedAmount, proof)  — repeatable (top-ups add up)
-///      Records an encrypted payment amount and recomputes, entirely on
-///      ciphertext, whether total paid >= due.
+///      Actually moves confidential tokens (ERC-7984 cUSDCMock on BSC
+///      testnet) from the giver to the treasury via
+///      confidentialTransferFrom, and adds the amount ACTUALLY transferred
+///      (the token returns 0 on insufficient balance) to the receipt. The
+///      giver must first setOperator(this contract, until) on the token —
+///      a time-bounded operator approval they can let expire / revoke by
+///      setting until in the past. Recomputes, entirely on ciphertext,
+///      whether total paid >= due.
 ///   3. The receipt is public: owner, mode, period, timestamps, and a
 ///      `fulfilled` boolean that anyone may decrypt. The base, the due and
 ///      the paid amounts are NEVER publicly decryptable — only the owner
@@ -29,17 +36,17 @@ import {ZamaMultiChainConfig} from "@fhevm/solidity/config/ZamaConfig.sol";
 ///      revoke/disallow: a view grant is PERMANENT for that receipt,
 ///      including amounts after future top-up payments. Grant carefully.
 ///
-/// Phase-1 honesty boundary (also in the docs):
-///   - `pay` records an encrypted amount; it does not yet move a confidential
-///     token. Phase 2 wires the cUSDCMock ERC-7984 transfer on BSC testnet
-///     (0xbD875FBC6048461f703691793049Da082CeF9e78, per docs.zama.org
-///     testnet addresses) so the recorded amount is the transferred amount.
+/// Honesty boundary (also in the docs):
+///   - v3: `pay` moves real cUSDCMock (ERC-7984 wrapper, BSC testnet
+///     0xbD875FBC6048461f703691793049Da082CeF9e78) from giver to the fixed
+///     treasury set at deploy. cUSDCMock is a TESTNET MOCK (underlying
+///     USDCMock has a public mint) — no real money moves.
 ///   - FHE proves the maths on the numbers submitted. It cannot prove the
 ///     declared wealth/income is complete or true.
 ///   - Nisab/haul and tithe rules are simplified for the demo. This is not a
 ///     fatwa and not financial advice.
 ///
-/// Amounts are whole units (e.g. whole USDT) in euint64. The frontend caps
+/// Amounts are token base units (6 decimals) in euint64. The frontend caps
 /// inputs well below the point where base * 25 could overflow euint64.
 contract SealedGiving is ZamaMultiChainConfig {
     enum Mode {
@@ -63,6 +70,10 @@ contract SealedGiving is ZamaMultiChainConfig {
     /// @notice Public nisab threshold, in whole units. Set at deploy time so
     ///         it can track the gold/silver price the operator chooses.
     uint64 public immutable nisab;
+    /// @notice ERC-7984 confidential token payments move in (cUSDCMock).
+    IERC7984Minimal public immutable paymentToken;
+    /// @notice Fixed recipient of every payment (demo treasury / charity).
+    address public immutable treasury;
 
     uint256 public nextReceiptId = 1;
     uint256 public totalReceipts;
@@ -84,9 +95,13 @@ contract SealedGiving is ZamaMultiChainConfig {
     error NotReceiptOwner();
     error EmptyPeriod();
     error ZeroViewer();
+    error ZeroAddress();
 
-    constructor(uint64 nisab_) {
+    constructor(uint64 nisab_, address paymentToken_, address treasury_) {
+        if (paymentToken_ == address(0) || treasury_ == address(0)) revert ZeroAddress();
         nisab = nisab_;
+        paymentToken = IERC7984Minimal(paymentToken_);
+        treasury = treasury_;
     }
 
     /// @notice Declare encrypted wealth (zakat) or income (tithe) for a period.
@@ -125,17 +140,23 @@ contract SealedGiving is ZamaMultiChainConfig {
         emit Declared(receiptId, msg.sender, mode, period, r.declaredAt);
     }
 
-    /// @notice Record an encrypted payment toward a receipt. Repeatable:
+    /// @notice Pay toward a receipt in confidential tokens. Repeatable:
     ///         top-ups accumulate, so an underpayment can be corrected.
-    /// @dev Phase 1 records the amount; phase 2 replaces/augments this with a
-    ///      cUSDCMock confidential transfer of the same encrypted amount.
+    /// @dev Moves tokens giver -> treasury via ERC-7984
+    ///      confidentialTransferFrom (giver must have setOperator(this
+    ///      contract) on the token first; the app does this with a short
+    ///      expiry and revokes after). Only the amount ACTUALLY transferred
+    ///      counts: insufficient confidential balance transfers 0, so a
+    ///      receipt can never be fulfilled by an unfunded "payment".
     function pay(uint256 receiptId, externalEuint64 encryptedAmount, bytes calldata inputProof) external {
         Receipt storage r = _receipts[receiptId];
         if (!r.exists) revert ReceiptNotFound();
         if (r.owner != msg.sender) revert NotReceiptOwner();
 
         euint64 amount = FHE.fromExternal(encryptedAmount, inputProof);
-        r.encryptedPaid = FHE.add(r.encryptedPaid, amount);
+        FHE.allowTransient(amount, address(paymentToken));
+        euint64 transferred = paymentToken.confidentialTransferFrom(msg.sender, treasury, amount);
+        r.encryptedPaid = FHE.add(r.encryptedPaid, transferred);
         r.lastPaidAt = uint64(block.timestamp);
 
         // The cheat check: paid >= due, evaluated entirely on ciphertext.

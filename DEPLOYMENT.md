@@ -62,3 +62,28 @@ Script: `scripts/e2e-testnet.mjs` (contract read from frontend/config.js).
   signatures). Nothing to revoke. View grant itself is permanent by
   FHE ACL design (no revoke in @fhevm/solidity 0.14.9) — warned in UI.
 - v1 contract `0x980371d60bf70df9091d4b9ca60403afa7eeacc3` superseded.
+
+## v3 deployment (confidential token payment, cUSDCMock ERC-7984)
+
+- Network: BNB Smart Chain Testnet (chainId 97)
+- Contract: `0x75a486184cb4b81adc7f7afc8512bb84d75c1605`
+- Explorer: https://testnet.bscscan.com/address/0x75a486184cb4b81adc7f7afc8512bb84d75c1605
+- Deploy tx: `0xd959a44a97a9b0bf8778d45e7abc4d9ff7cc5e73b22a5f112a2b7b585a7c9260`
+- Deployer (testnet-only wallet): `0xE6b7a0d7fbF8b8A1e6dC25150eA4637a9DBdE2B1`
+- Constructor: `SealedGiving(nisab = 5000_000000 base units, paymentToken = cUSDCMock 0xbD875FBC6048461f703691793049Da082CeF9e78, treasury = 0xb95eF3b36B5BA6b29E5a505460f381789f99Cc22)`
+- Gas used: 2522929
+- Approvals granted: none (contract creation only, value 0)
+- Date: 2026-12-23T15:46:58.323Z
+- v2 contract `0x92a78e04b464d91fc43dd289aad355fb47d66e3c` superseded (recorded-payment model).
+
+### v3 live end-to-end proof (2026-12-23)
+
+Script: `scripts/e2e-v3-testnet.mjs`. Amounts in cUSDCMock base units (6 dec).
+
+- Mint USDCMock 2,000 (public mock mint) tx `0x21a43874096c56f3cf47000e73c41d0108d8f4e694f9d07ffb7ec1e07f9955fd`; approve wrapper tx `0xe6ba0daad0565c9165e228a84432ecbbd020f57815fd33dd3e6ca16f4b8b9da2`; wrap/shield 2,000 cUSDCMock tx `0x13115a265b1e6453c3e0efcda87cc14bc766d212c0832eb3676953bfd1736325`; owner-decrypted confidential balance = 2,000 whole units.
+- Declare zakat base 40,000 → receipt #1 tx `0xfc64e047176c1067f4bb38b8ec404bc8768e7250b54c41c2cafe5942ef830ca3`
+- setOperator(SealedGiving, +1h) tx `0xe20b983e2bfd07325b56c2bf23af8732c800ee6648cd16ae46aa4914cfbd6c71`; pay 999 → fulfilled **false**, treasury confidential balance decrypts to 999 tx `0xcbb75a203d927270a4fd250a8ba3785d7d42ba15e2b2cf5e3812926370bd8baf`
+- Top up 1 → fulfilled **true**, treasury = 1,000 tx `0x11cafeb9c16cc158a2aca8f8f438e53d9a55c185b8c9a1cba7cdf7c03ffae0f0`
+- Unfunded cheat pay 5,000 (balance ~1,000) → transferred 0, treasury stays 1,000, paid stays 1,000 tx `0x4c657dccddaafe4530263368815ee4cbaf50e960a015b0df5d7d47e9edcf2d09`
+- Owner decrypt due/paid = 1000/1000 whole units.
+- Approvals revoked after proof: setOperator(until=0) tx `0x40358233dec2b7cb695ed3991cdb1d8fade6c01e0ae22b6b6b5c135c02c151f4` (isOperator=false), USDCMock allowance -> 0 tx `0x02d83dc5afa5361e827aeab112d0568ce71e02a3cea55575660863d4b1202bf3`. Nothing left approved.
