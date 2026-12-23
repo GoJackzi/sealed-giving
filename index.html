@@ -122,13 +122,13 @@
     </div>
     <h1><span class="sealed-word">Sealed</span> Giving</h1>
     <p class="sub">Prove you paid your zakat or tithe — without revealing your wealth or income.
-    Amounts stay encrypted on-chain with Zama FHE. The public receipt shows only one thing:
+    Payment moves <b>cUSDCMock</b> (confidential token) to the treasury — amount encrypted. The public receipt shows only one thing:
     <b>fulfilled, yes or no</b>.</p>
   </header>
 
   <div class="steps" aria-label="How it works">
     <div class="step"><div class="n">1</div><div class="t">Declare</div><div class="d">wealth encrypted in your browser</div></div>
-    <div class="step"><div class="n">2</div><div class="t">Pay</div><div class="d">checked on ciphertext</div></div>
+    <div class="step"><div class="n">2</div><div class="t">Pay</div><div class="d">cUSDCMock moves, amount sealed</div></div>
     <div class="step"><div class="n">3</div><div class="t">Receipt</div><div class="d">public yes / no only</div></div>
   </div>
 
@@ -163,16 +163,24 @@
     <input id="period" type="text" value="1447H">
     <p class="note" id="nisabNote"></p>
     <button id="declare" class="primary">1 · Declare (encrypted)</button>
+    <div class="amounts" style="margin-top:16px">
+      <div class="row"><span class="k">Your cUSDCMock balance<br>encrypted on-chain</span><b class="v" id="balOut">🔒</b></div>
+    </div>
+    <div class="spacer"></div>
+    <button id="shield" type="button" style="width:100%">Get 2,000 test cUSDCMock (free)</button>
+    <div class="spacer"></div>
+    <button id="myBalance" type="button" style="width:100%">Decrypt my cUSDCMock balance</button>
+    <p class="note">New here? Tap <b>Get 2,000 test cUSDCMock</b> first — it mints free mock USDC and shields it into the confidential token (testnet only, no real money), then revokes the allowance.</p>
     <div id="dueBox" hidden>
       <div class="amounts">
         <div class="row"><span class="k">Amount due<br>only you can decrypt this</span><b class="v" id="dueOut">🔒</b></div>
         <div class="row"><span class="k">Paid so far<br>only you can decrypt this</span><b class="v" id="paidOut">🔒</b></div>
       </div>
-      <label for="payAmt">Step 2 · Payment amount <span class="lock">(encrypted)</span></label>
+      <label for="payAmt">Step 2 · Payment amount in cUSDCMock <span class="lock">(encrypted, moves to treasury)</span></label>
       <input id="payAmt" type="number" min="0" inputmode="numeric">
       <div class="spacer"></div>
-      <button id="pay" class="primary">2 · Pay (encrypted amount)</button>
-      <p class="note">Try paying 1 unit less than due — the receipt must stay <span class="bad">not fulfilled</span>. Then top up and watch it flip.</p>
+      <button id="pay" class="primary">2 · Pay cUSDCMock (encrypted)</button>
+      <p class="note">Paying asks 2 signatures: approve operator (15 min) + pay, then we revoke the approval for you. Try paying 1 less than due — receipt stays <span class="bad">not fulfilled</span>, treasury really received 999. Top up 1 and watch it flip. Paying more than your balance moves 0 — no fake fulfilment.</p>
     </div>
   </section>
 
@@ -238,14 +246,14 @@
 
   <footer>
     <div class="trust">
-      <a href="https://testnet.bscscan.com/address/0x92a78e04b464d91fc43dd289aad355fb47d66e3c" target="_blank" rel="noopener">Contract on BscScan ↗</a>
+      <a href="https://testnet.bscscan.com/address/0x75a486184cb4b81adc7f7afc8512bb84d75c1605" target="_blank" rel="noopener">Contract on BscScan ↗</a>
       <a href="https://github.com/GoJackzi/sealed-giving" target="_blank" rel="noopener">Open source on GitHub ↗</a>
       <span>BNB Smart Chain testnet · chain 97</span>
     </div>
-    <p class="mono">SealedGiving · 0x92a78e04b464d91fc43dd289aad355fb47d66e3c</p>
+    <p class="mono">SealedGiving v3 · 0x75a486184cb4b81adc7f7afc8512bb84d75c1605<br>cUSDCMock · 0xbD875FBC6048461f703691793049Da082CeF9e78<br>Treasury · 0xb95eF3b36B5BA6b29E5a505460f381789f99Cc22</p>
     <p><b>Honesty boundary:</b> FHE proves the maths on the numbers you submit — it cannot prove your declared
     wealth is complete. Nisab/haul rules are simplified for this demo; not a fatwa, not financial advice.
-    Payment records an encrypted amount on-chain; it does not yet move a token (cUSDCMock transfer is the next step).
+    Payment really moves cUSDCMock (ERC-7984) to the treasury above; cUSDCMock is a testnet mock token, so no real money moves.
     This page never asks for your seed phrase or private key.</p>
   </footer>
 </main>

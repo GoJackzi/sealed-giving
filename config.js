@@ -10,8 +10,11 @@ window.SEALED_GIVING_CONFIG = {
   explorer: "https://testnet.bscscan.com",
   relayerUrl: "https://relayer.testnet.zama.org",
   // Filled in after the BSC testnet deploy (phase 2). Empty = demo mode.
-  contractAddress: "0x92a78e04b464d91fc43dd289aad355fb47d66e3c",
+  contractAddress: "0x75a486184cb4b81adc7f7afc8512bb84d75c1605",
   nisab: 5000,
+  // v3: payments move cUSDCMock (ERC-7984, 6 dec) giver -> treasury.
+  treasuryAddress: "0xb95eF3b36B5BA6b29E5a505460f381789f99Cc22",
+  tokenDecimals: 6,
   // Reown/WalletConnect public client ID (safe in frontend).
   walletConnectProjectId: "7af0d3d20c31ad8254b1436641a1b106",
   zama: {
