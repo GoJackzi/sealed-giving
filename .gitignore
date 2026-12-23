@@ -16,3 +16,4 @@ video/*.mp4
 sealed-giving-frontend.zip
 .env.viewer
 .env.treasury
+.env.triplecheck

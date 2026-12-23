@@ -253,7 +253,8 @@ function setMode(m) {
     : "Tithe due is 10% of declared income. No threshold.";
 }
 
-$("tabZakat").onclick = () => $("shield").onclick = async () => {
+$("tabZakat").onclick = () => setMode("zakat");
+$("shield").onclick = async () => {
   try {
     if (!account) await connect();
     if (!account) return;
@@ -307,7 +308,7 @@ $("declare").onclick = async () => {
     if (!account) await connect();
     if (!account) return;
     const base = parseAmt($("base").value || "0");
-    if (base > 1000000000000n * SCALE) return alert("Enter an amount between 0 and 1,000,000,000,000.");
+    if (base > 700000000000n * SCALE) return alert("Enter an amount between 0 and 700,000,000,000.");
     busy("declare", true, "Encrypting…");
     const enc = await encrypt64(base);
     busy("declare", true, "Confirm in wallet…");
@@ -335,6 +336,7 @@ $("pay").onclick = async () => {
     if (receiptId === null) return alert("Declare first.");
     if (!account) await connect();
     const amt = parseAmt($("payAmt").value || "0");
+    if (amt > 700000000000n * SCALE) return alert("Enter an amount between 0 and 700,000,000,000.");
     // ERC-7984 operator approval: SealedGiving may move your cUSDCMock
     // for 15 minutes only; we revoke it right after the payment.
     const isOp = await pub.readContract({ address: CUSDC, abi: tokenAbi, functionName: "isOperator", args: [account, CONTRACT] });
@@ -433,44 +435,6 @@ $("decryptMine").onclick = async () => {
   } catch (e) {
     status("Decrypt failed: " + (e.shortMessage || e.message || e));
   } finally { busy("decryptMine", false, "Decrypt my amounts"); }
-};
-
-$("shield").onclick = async () => {
-  try {
-    if (!account) await connect();
-    if (!account) return;
-    const amt = 2000n * SCALE;
-    busy("shield", true, "Minting mock USDC…");
-    status("Getting test tokens: mint 2,000 USDCMock (free mock, testnet only)…");
-    let hash = await wallet.writeContract({ address: UNDERLYING, abi: erc20Abi, functionName: "mint", args: [account, amt] });
-    await pub.waitForTransactionReceipt({ hash });
-    busy("shield", true, "Approving wrapper…");
-    hash = await wallet.writeContract({ address: UNDERLYING, abi: erc20Abi, functionName: "approve", args: [CUSDC, amt] });
-    await pub.waitForTransactionReceipt({ hash });
-    busy("shield", true, "Shielding to cUSDCMock…");
-    hash = await wallet.writeContract({ address: CUSDC, abi: tokenAbi, functionName: "wrap", args: [account, amt] });
-    await pub.waitForTransactionReceipt({ hash });
-    // Revoke the ERC-20 allowance — nothing stays approved.
-    hash = await wallet.writeContract({ address: UNDERLYING, abi: erc20Abi, functionName: "approve", args: [CUSDC, 0n] });
-    await pub.waitForTransactionReceipt({ hash });
-    status(`Shielded ✓ — 2,000 cUSDCMock in your wallet (balance encrypted), allowance revoked. Now declare + pay. (${txLink(hash)})`);
-  } catch (e) {
-    status("Get test tokens failed: " + (e.shortMessage || e.message || e));
-  } finally { busy("shield", false, "Get 2,000 test cUSDCMock (free)"); }
-};
-
-$("myBalance").onclick = async () => {
-  try {
-    if (!account) await connect();
-    if (!account) return;
-    busy("myBalance", true, "Decrypting balance…");
-    const handle = await pub.readContract({ address: CUSDC, abi: tokenAbi, functionName: "confidentialBalanceOf", args: [account] });
-    const bal = /^0x0+$/.test(handle) ? 0n : await decryptWithPermit(handle, CUSDC, "token");
-    $("balOut").textContent = fmt(bal) + " cUSDCMock";
-    status("Your cUSDCMock balance decrypted in this browser only — on-chain it stays encrypted.");
-  } catch (e) {
-    status("Balance decrypt failed: " + (e.shortMessage || e.message || e));
-  } finally { busy("myBalance", false, "Decrypt my cUSDCMock balance"); }
 };
 
 setMode("zakat");
